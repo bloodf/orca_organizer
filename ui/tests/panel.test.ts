@@ -366,8 +366,11 @@ describe('result', () => {
     expect(panel.q('#status .oui-banner[data-tone=success]')).not.toBeNull();
     expect(panel.text('.oui-saved-title')).toBe('P'); // the project leads, then what was done; the generated file name is the tooltip
     expect(panel.q('.oui-saved-title')!.getAttribute('title')).toBe('P-arranged.3mf');
+    expect(panel.q('#result')!.getAttribute('aria-labelledby')).toBe(panel.q('.oui-saved-title')!.id); // the section is named by its title
+    expect(panel.q('#result .oui-label')).toBeNull(); // the Result panel has the heading; the card has none of its own
     expect(panel.text('.oui-saved-meta')).toBe('Plate 2 filled'); // no time in this file name
-        expect(document.activeElement).toBe(panel.q('[data-test="saved-open"]'));
+    expect(document.activeElement).toBe(panel.q('#open')); // openId: focus goes to Open by its id
+    expect(panel.q('#open')).toBe(panel.q('[data-test="saved-open"]'));
     expect(panel.q('[data-test="saved-copy"]')).not.toBeNull();
     expect(panel.status().split('\n')[0]).toBe('Placed 1 object.'); // the card names the project and the plate
     expect(panel.status()).toMatch(/Filled the plate with 1 extra copy \(block ×1\)\./);
@@ -375,6 +378,8 @@ describe('result', () => {
     expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('pending'); // asked, not known to be open: never "ok"
     expect(panel.text('[data-test="saved-open"]')).toBe('Open again');
+    expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(true); // asked: Open is no longer the step to do
+    expect(panel.q('#result .oui-saved-status #open-status')).not.toBeNull(); // the card's own status line, with its state mark
     panel.q('[data-test="saved-open"]')!.click();
     expect(panel.takeRequests()).toEqual([{ action: 'open', job: 'j1' }]);
   });
