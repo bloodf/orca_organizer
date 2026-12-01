@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Release files now carry a GitHub build provenance attestation. Check a downloaded file with `gh attestation verify shape_arrange_any.py -R bloodf/orca_organizer`.
+
 ## 0.17.2 (2026-12-01)
 
 - Shared Orca UI foundation 5.14.4 (dependency update; no visible change in the panel).
