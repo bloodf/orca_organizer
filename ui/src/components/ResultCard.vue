@@ -19,7 +19,8 @@ const failed = computed(() => result.value.open === 'failed' || result.value.ope
 const again = computed(() => result.value.open === 'asked');
 // A web view without the clipboard API: no Copy button, the path itself is shown instead.
 const hasClipboard = () => typeof navigator !== 'undefined' && !!navigator.clipboard && typeof navigator.clipboard.writeText === 'function';
-const labels = () => ({ heading: s.value.result, open: again.value ? s.value.openAgain : s.value.open, copyPath: hasClipboard() ? s.value.copy : undefined, copied: s.value.copied });
+// No heading of its own: the Result panel around it has one, and the title names the section.
+const labels = () => ({ open: again.value ? s.value.openAgain : s.value.open, copyPath: hasClipboard() ? s.value.copy : undefined, copied: s.value.copied });
 // A result for another selection than the one now: its outcome is read here, under the one banner that says so (StatusBlock).
 const folded = computed(() => !statusView.value.error && !!(state.stale || state.staleRef));
 const outcome = computed(() => (folded.value ? of('main', 'info') : []));
@@ -27,12 +28,12 @@ const warnings = computed(() => (folded.value ? of('warn') : []));
 </script>
 
 <template>
-  <!-- foundation 5.14.0 card; asked / statusState / #status / bare / openId arrive in 5.14.1, so the panel's own heading
-       and surface are folded away here (the Result panel around it is the card). -->
+  <!-- Bare: the Result panel around it is the card. -->
   <OuiSavedCopy v-if="state.resultVisible" id="result" :key="state.path ?? ''" class="result" :title="result.name" :file="result.file" :meta="result.meta" :path="state.path" :failed="failed || !hasClipboard()"
-    :labels="labels()" @open="open()" @copied="pathCopied">
-    <!-- Local until 5.14.1 (asked / statusState / #status): the line keeps its state mark. -->
-    <OuiStatus v-if="opened" id="open-status" :state="OPEN_STATE[result.open ?? 'later']" variant="plain" :data-i="opened.index">{{ opened.text }}</OuiStatus>
+    :labels="labels()" :asked="again" bare open-id="open" @open="open()" @copied="pathCopied">
+    <template v-if="opened" #status>
+      <OuiStatus id="open-status" :state="OPEN_STATE[result.open ?? 'later']" variant="plain" :data-i="opened.index">{{ opened.text }}</OuiStatus>
+    </template>
     <div v-if="outcome.length || warnings.length" class="outcome" aria-hidden="true">
       <p v-for="line in outcome" :key="line.key">{{ line.text }}</p>
       <OuiStatus v-for="line in warnings" :key="line.key" state="warn" variant="plain">{{ line.text }}</OuiStatus>
@@ -48,9 +49,7 @@ const warnings = computed(() => (folded.value ? of('warn') : []));
 </template>
 
 <style scoped>
-.result.oui-saved { padding: 0; background: none; box-shadow: none; border-radius: 0; }
 .result :deep(.oui-saved-actions > .p-button:first-child) { flex: 1 1 100%; }
-.result :deep(.oui-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .result :deep(.oui-saved-meta) { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .result :deep(.oui-saved-notes) { padding-top: 0; border-top: 0; color: inherit; font-size: inherit; }
 .outcome { display: grid; gap: 2px; }
