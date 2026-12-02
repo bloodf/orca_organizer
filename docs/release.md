@@ -9,7 +9,9 @@
    plugin version, attaches `shape_arrange_any.py` (Orca Cloud requires an
    OS/arch suffix in the file name; `any` means pure Python), fills empty
    release notes from `CHANGELOG.md`, and publishes the version to Orca
-   Cloud with those notes as the changelog.
+   Cloud with those notes as the changelog. The attached file carries a
+   GitHub build provenance attestation; check the downloaded file with
+   `gh attestation verify shape_arrange_any.py -R bloodf/orca_organizer`.
 
 Orca Cloud publishing needs no secrets. The repository is connected to the
 plugin under **Edit plugin > GitHub publishing** on Orca Cloud, and the
