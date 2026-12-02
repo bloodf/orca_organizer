@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.4 (2026-12-02)
+
+- Shared Orca UI foundation 5.15.3 (dependency update; no visible change in the panel).
+
 ## 0.17.3 (2026-12-01)
 
 - Shared Orca UI foundation 5.14.5 (dependency update; no visible change in the panel).
