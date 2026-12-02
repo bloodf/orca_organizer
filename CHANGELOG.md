@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.5 (2026-12-02)
+
+- Shared Orca UI foundation 5.16.0. **Advanced** and **How it works** are the foundation's own disclosure, and in the light theme **Fill** (and other secondary buttons) has a visible edge, so it no longer looks disabled.
+- At 200 % zoom in the dock, **Cancel** shows its word without the mark, so a long one such as German "Abbrechen" is never cut.
+- README and Orca Cloud images show the current panel.
+- Build tooling: @vitejs/plugin-vue 6.1.1; the browser check also covers a 420 px window.
+
 ## 0.17.4 (2026-12-02)
 
 - Shared Orca UI foundation 5.15.3 (dependency update; no visible change in the panel).
