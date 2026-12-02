@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2 (2026-12-01)
+
+- Shared Orca UI foundation 5.14.4 (dependency update; no visible change in the panel).
+
 ## 0.17.1 (2026-12-01)
 
 - Shared Orca UI foundation 5.14.2. The saved copy is the foundation's own card inside the Result panel: when OrcaSlicer was already asked to open it, **Open again** is a secondary button; the line about opening keeps its state mark; and focus moves to **Open** by its id when a run ends. Screen readers name the saved copy by its title again, not by a hidden "Result" heading.
