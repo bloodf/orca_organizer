@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.17.3 (2026-12-01)
 
-### Added
-
+- Shared Orca UI foundation 5.14.5 (dependency update; no visible change in the panel).
+- Build tooling: @vitejs/plugin-vue 6.1.0 and astral-sh/setup-uv 10.4.1 in CI.
 - Release files now carry a GitHub build provenance attestation. Check a downloaded file with `gh attestation verify shape_arrange_any.py -R bloodf/orca_organizer`.
 
 ## 0.17.2 (2026-12-01)
