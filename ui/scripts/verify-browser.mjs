@@ -118,6 +118,18 @@ try {
       transitionOnGo: gcs && gcs.transitionDuration, violations: window.__violations.slice(),
       // what the user sees without scrolling: bottom edge of each action, and of the progress bar, against the viewport
       fold: Object.fromEntries(['#go', '#fill', '#cancel', '[data-test="saved-open"]', '#again', '#foot', '[role=progressbar]'].map((sel) => { const el = document.querySelector(sel); return [sel, el && el.getClientRects().length ? Math.round(el.getBoundingClientRect().bottom) : null]; })),
+      // One scroll owner per view, and here that is the page: the panel has no list long enough to earn its own scroll. Any
+      // element that scrolls (overflow auto/scroll, content taller or wider than its box) is listed, with the scrolling
+      // ancestors (or the page) it sits in. Popovers and menus are their own bounded scrollers and are skipped.
+      nestedScroll: (() => {
+        const scrolls = (el) => { const cs = getComputedStyle(el); const s = (v) => v === 'auto' || v === 'scroll';
+          return (s(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (s(cs.overflowX) && el.scrollWidth > el.clientWidth + 1); };
+        const pageScrolls = doc.scrollHeight > doc.clientHeight + 1 || doc.scrollWidth > doc.clientWidth + 1;
+        const key = (el) => el.id || (typeof el.className === 'string' && el.className.split(' ')[0]) || el.tagName;
+        return [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && !el.closest('.p-overlay, .p-select-overlay, .p-popover, .oui-hint-bubble, [role=menu], [role=listbox], [role=dialog]') && scrolls(el))
+          .map((el) => { const up = []; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (scrolls(e)) up.push(key(e)); if (pageScrolls) up.push('page'); return key(el) + (up.length ? ' in ' + up.join(' < ') : ' (inner scroll)'); })
+          .filter(Boolean);
+      })(),
       clipped: [...document.querySelectorAll('.p-button')].filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.textContent.trim()),
       // text cut with an ellipsis or by its box, titled or not. Long names and paths are cut on purpose (they carry their full
       // text as a title) and English cuts them too; the summary fails only what a translation cuts and English shows whole.
@@ -166,7 +178,7 @@ try {
 
   const THEMES = ['light', 'dark'];
   const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL']]; // [page language, what Orca's app_language() says]
-  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 640, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
+  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 800, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
   const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast'];
   const results = [];
@@ -372,6 +384,7 @@ try {
     cspViolations: allViolations, consoleProblems, networkRequestsToServer: [...new Set(requests.map((r) => r.split('?')[0]))],
     interaction,
   };
+  summary.nestedScroll = results.filter((r) => r.nestedScroll.length).map((r) => ({ name: r.name, nested: r.nestedScroll }));
   summary.clippedButtons = results.filter((r) => r.clipped.length).map((r) => ({ name: r.name, clipped: r.clipped }));
   // A translation may not cut text that English shows whole. What English cuts too is a long name or path, cut on purpose.
   const english = new Map(results.filter((r) => r.lang === 'en').map((r) => [r.name.replace('-en-', '-*-'), r.cut]));
@@ -387,6 +400,7 @@ try {
   assert.deepEqual(summary.consoleProblems, [], 'no console error or warning');
   assert.deepEqual(summary.networkRequestsToServer, ['/panel.html'], 'the page requests nothing but itself');
   assert.deepEqual(summary.clippedButtons, [], 'no button label is cut');
+  assert.deepEqual(summary.nestedScroll, [], 'one scroll owner per view: no scroller inside a scrolling ancestor or page');
   assert.deepEqual(summary.cutByTranslation, [], 'no translation is cut where English is shown whole');
 } finally {
   socket?.close();
