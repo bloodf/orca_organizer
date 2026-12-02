@@ -18,6 +18,8 @@ on:
 permissions:
   contents: write
   id-token: write
+  attestations: write # build provenance for the plugin file
+  artifact-metadata: write
 
 env:
   TAG: ${{ github.event.release.tag_name }}
@@ -29,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26
@@ -68,9 +70,17 @@ jobs:
             exit 1
           fi
 
+      - name: Build the plugin file
+        run: mkdir -p dist && cp shape_arrange.py "dist/$PLUGIN_FILE"
+
+      # Users check a downloaded file with: gh attestation verify shape_arrange_any.py -R bloodf/orca_organizer
+      - name: Attest the plugin file's build provenance
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/${{ env.PLUGIN_FILE }}
+
       - name: Attach plugin file and fill empty release notes
         run: |
-          mkdir -p dist && cp shape_arrange.py "dist/$PLUGIN_FILE"
           gh release upload "$TAG" "dist/$PLUGIN_FILE" assets/icon.png --clobber
           if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
             gh release edit "$TAG" --notes-file notes.md
