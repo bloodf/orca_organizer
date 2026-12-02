@@ -166,7 +166,7 @@ try {
 
   const THEMES = ['light', 'dark'];
   const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL']]; // [page language, what Orca's app_language() says]
-  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
+  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 640, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
   const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast'];
   const results = [];
@@ -176,8 +176,11 @@ try {
     const view = await call('Page.captureScreenshot', { format: 'png' });
     await writeFile(join(out, `MOCK-${name}.png`), Buffer.from(view.data, 'base64'));
     if (metrics.h > metrics.vh + 1) {
+      // A sticky app bar is painted mid-page in a beyond-viewport capture: unstick it for the full shot only.
+      await evaluate('document.querySelectorAll(".oui-appbar").forEach((e) => { e.style.position = "static"; })');
       const full = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.max(metrics.w, 1), height: Math.min(metrics.h, 4000), scale: 1 } });
       await writeFile(join(out, `MOCK-${name}-full.png`), Buffer.from(full.data, 'base64'));
+      await evaluate('document.querySelectorAll(".oui-appbar").forEach((e) => { e.style.position = ""; })');
     }
   };
   const run = async (state, theme, [langTag, hostLang], [wName, w]) => {

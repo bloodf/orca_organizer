@@ -1,7 +1,7 @@
 # Organizer panel (Vue 3 + PrimeVue 5)
 
 The panel of the Organizer tab and of the dock opened by the *Shape-Aware Arrange* Script is one Vue 3 app:
-SFCs in `src/`, PrimeVue 5.0.5 controls, the shared Orca UI foundation in `shared/` (preset, components, icons, sky accent). Both entries load the same page.
+SFCs in `src/`, PrimeVue 5 controls, and the shared Orca UI foundation (preset, components, icons, sky accent) from the pinned `@orca-plugins/ui-foundation` dependency. Both entries load the same page.
 The plugin is still ONE `.py` file: the build embeds the compiled single-file HTML in `../shape_arrange.py`
 (`PANEL_HTML`, between the `# >>> PANEL_HTML` / `# <<< PANEL_HTML` markers). Nothing is read from sibling files
 at run time, nothing is downloaded, and the page needs no `unsafe-eval` (templates are compiled ahead of time).
@@ -42,6 +42,6 @@ embedded page so that releases need only Python.
 
 ## Third-party code in the embedded page
 
-Vue 3.5.45 (MIT), PrimeVue 5.0.5 (PrimeUI Community License), @primeuix/themes 3.1.1 (MIT), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
+Vue 3 (MIT), PrimeVue 5 (PrimeUI Community License), @primeuix/themes 3.1.1 (MIT), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
 `../shape_arrange.py`, so they ship with the plugin file (`check:embedded` fails if they are stale). Dev tools
 (Vite, vitest, jsdom, TypeScript) are not shipped.
