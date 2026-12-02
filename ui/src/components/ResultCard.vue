@@ -52,12 +52,12 @@ const warnings = computed(() => (folded.value ? of('warn') : []));
 .result :deep(.oui-saved-actions > .p-button:first-child) { flex: 1 1 100%; }
 .result :deep(.oui-saved-meta) { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .result :deep(.oui-saved-notes) { padding-top: 0; border-top: 0; color: inherit; font-size: inherit; }
-.outcome { display: grid; gap: 2px; }
-.result :deep(.oui-status[data-variant='plain']) { display: flex; align-items: flex-start; gap: 6px; min-width: 0; white-space: normal; font-weight: 400; }
+.outcome { display: grid; gap: calc(var(--oui-s1) / 2); }
+.result :deep(.oui-status[data-variant='plain']) { display: flex; align-items: flex-start; gap: var(--oui-s1); min-width: 0; white-space: normal; font-weight: 400; }
 .result :deep(.oui-status[data-variant='plain'] > :first-child) { flex: none; margin-top: 3px; }
 .result :deep(.oui-status-label) { overflow: visible; overflow-wrap: anywhere; }
 .checks { display: grid; gap: var(--oui-s1); padding-top: var(--oui-s2); border-top: 1px solid var(--oui-border); }
-.checks-title { display: flex; align-items: center; gap: 6px; font-weight: 650; }
-.checks ul { display: grid; gap: var(--oui-s1); margin: 0; padding-inline-start: 20px; list-style: disc; color: var(--oui-muted); font-size: var(--oui-text-sm); }
+.checks-title { display: flex; align-items: center; gap: var(--oui-s1); font-weight: 650; }
+.checks ul { display: grid; gap: var(--oui-s1); margin: 0; padding-inline-start: var(--oui-s5); list-style: disc; color: var(--oui-muted); font-size: var(--oui-text-sm); }
 .note { color: var(--oui-muted); font-size: var(--oui-text-sm); }
 </style>

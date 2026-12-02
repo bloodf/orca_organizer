@@ -84,7 +84,7 @@ try {
   const start = async (l, action) => { await deliver(base(l)); await deliver({ job: 'j1', start: true, busy: true, text: 'r', lang: l, msg: { ...ref, action, code: 'reading' } }); };
   const S = {
     form: async (l) => deliver(base(l)),
-    advanced: async (l) => { await deliver(base(l)); await click('#adv'); },
+    advanced: async (l) => { await deliver(base(l)); await click('#adv > summary'); },
     outlines: async (l) => { await start(l, 'arrange'); await deliver({ job: 'j1', busy: true, text: 'p', msg: { ...ref, action: 'arrange', code: 'progress', phase: 'footprint', i: 8, n: 14, count: null, subject: 'Cable clip' } }); },
     filling: async (l) => { await start(l, 'fill'); await deliver({ job: 'j1', busy: true, text: 'p', msg: { ...ref, action: 'fill', code: 'progress', phase: 'fill', i: 17, n: null, count: 17, subject: '' } }); },
     arranged: async (l) => { await start(l, 'arrange'); await deliver({ job: 'j1', busy: false, done: true, path, text: 'd', msg: { ...result, action: 'arrange', placed: 14, added: 0, by_object: {} } }); },

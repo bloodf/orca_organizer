@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SRC = HERE / "source"
-DATE = "2026-11-24"
+DATE = "2026-12-02"
 ID = "orca_organizer"
 LANGS = ("en", "pt-BR")
 

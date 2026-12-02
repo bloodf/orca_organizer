@@ -25,6 +25,8 @@ const { s, state, percent, jobView, countText, cancel } = useOrganizer();
 /* One line each: the project and the part being placed can be long. */
 .job :deep(.oui-job-detail) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job :deep(.p-button) { white-space: normal; }
+/* 200 % zoom in the dock (140 px): the word is the action, the mark goes, so a long one such as "Abbrechen" is never cut. */
+@media (max-width: 240px) { .job :deep(.p-button > .oui-icon) { display: none; } }
 /* The card is the Result panel around it (App.vue): the right column keeps its shape from "nothing yet" to the result. */
 .job { min-width: 0; overflow: hidden; }
 </style>

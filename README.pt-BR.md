@@ -26,7 +26,7 @@ O Organizar do próprio OrcaSlicer trata cada objeto como o seu fecho convexo, e
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/orca_organizer-screen-result-dark-pt-BR.png">
-    <img alt="A aba Organizer depois de preencher: 14 objetos posicionados, 23 cópias extras e a cópia salva com os botões Abrir e Copiar caminho" src="assets/readme/orca_organizer-screen-result-light-pt-BR.png" width="100%">
+    <img alt="A aba Organizer depois de preencher: 14 objetos posicionados, 23 cópias extras e o resultado com Abrir de novo e Copiar caminho" src="assets/readme/orca_organizer-screen-result-light-pt-BR.png" width="100%">
   </picture>
 </p>
 

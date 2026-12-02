@@ -26,7 +26,7 @@ OrcaSlicer's built-in Arrange treats every object as its convex hull, so concave
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/orca_organizer-screen-result-dark-en.png">
-    <img alt="The Organizer tab after a Fill: 14 objects placed, 23 extra copies added, and the saved copy with its Open and Copy path buttons" src="assets/readme/orca_organizer-screen-result-light-en.png" width="100%">
+    <img alt="The Organizer tab after a Fill: 14 objects placed, 23 extra copies added, and the result with Open again and Copy path" src="assets/readme/orca_organizer-screen-result-light-en.png" width="100%">
   </picture>
 </p>
 

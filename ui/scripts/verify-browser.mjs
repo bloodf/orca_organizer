@@ -93,7 +93,7 @@ try {
   }
   const deliver = (m) => evaluate(`window.__deliver(${JSON.stringify(m)}); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   const posts = () => evaluate('window.__posts.splice(0)');
-  const active = () => evaluate('(document.activeElement && (document.activeElement.id || (document.activeElement.dataset.test === "saved-open" ? "open" : ""))) || (document.activeElement === document.body ? "body" : document.activeElement.tagName)');
+  const active = () => evaluate('(document.activeElement && (document.activeElement.id || (document.activeElement.tagName === "SUMMARY" ? document.activeElement.parentElement.id : "") || (document.activeElement.dataset.test === "saved-open" ? "open" : ""))) || (document.activeElement === document.body ? "body" : document.activeElement.tagName)');
 
   // ---- measurements
   const MEASURE = `(() => {
@@ -166,7 +166,7 @@ try {
 
   const THEMES = ['light', 'dark'];
   const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL']]; // [page language, what Orca's app_language() says]
-  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
+  const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 640, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
   const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast'];
   const results = [];
@@ -176,8 +176,11 @@ try {
     const view = await call('Page.captureScreenshot', { format: 'png' });
     await writeFile(join(out, `MOCK-${name}.png`), Buffer.from(view.data, 'base64'));
     if (metrics.h > metrics.vh + 1) {
+      // A sticky app bar is painted mid-page in a beyond-viewport capture: unstick it for the full shot only.
+      await evaluate('document.querySelectorAll(".oui-appbar").forEach((e) => { e.style.position = "static"; })');
       const full = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.max(metrics.w, 1), height: Math.min(metrics.h, 4000), scale: 1 } });
       await writeFile(join(out, `MOCK-${name}-full.png`), Buffer.from(full.data, 'base64'));
+      await evaluate('document.querySelectorAll(".oui-appbar").forEach((e) => { e.style.position = ""; })');
     }
   };
   const run = async (state, theme, [langTag, hostLang], [wName, w]) => {
@@ -293,8 +296,8 @@ try {
   // keyboard: Advanced, the rotation radio group
   await open({ theme: 'light', width: 280, language: 'en-US' });
   await S.idle('en_US');
-  await click('#adv'); await delay(300);
-  interaction.advancedExpanded = await evaluate('document.querySelector("#adv").parentElement.open');
+  await click('#adv > summary'); await delay(300);
+  interaction.advancedExpanded = await evaluate('document.querySelector("#adv").open');
   assert.equal(interaction.advancedExpanded, true, 'Advanced opens');
   // What Rotation does is behind its (i): it opens on keyboard focus and is the group's description.
   await evaluate('document.querySelector(".rotation .oui-hint-btn").focus()'); await delay(200);
@@ -305,11 +308,11 @@ try {
   assert(bubble.right > bubble.left && bubble.left >= 0 && bubble.right <= bubble.vw, `the copies (i) is cut by the dock: ${JSON.stringify(bubble)}`);
   if (only.test('organizer-advanced-light-en-dock280')) await shot('organizer-advanced-light-en-dock280');
   await evaluate('document.activeElement.blur()');
-  await click('#help'); await delay(200);
-  interaction.helpExpanded = await evaluate('document.querySelector("#help").parentElement.open');
+  await click('#help > summary'); await delay(200);
+  interaction.helpExpanded = await evaluate('document.querySelector("#help").open');
   assert.equal(interaction.helpExpanded, true, 'How it works opens');
-  await click('#help'); await delay(200);
-  assert.equal(await evaluate('document.querySelector("#help").parentElement.open'), false, 'How it works closes again');
+  await click('#help > summary'); await delay(200);
+  assert.equal(await evaluate('document.querySelector("#help").open'), false, 'How it works closes again');
   await evaluate('document.querySelector("#rotation-auto").focus()');
   for (let i = 0; i < 2; i++) { // Any angle, 90° steps only, Do not rotate
     for (const type of ['keyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });

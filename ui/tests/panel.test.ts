@@ -438,10 +438,10 @@ describe('result', () => {
   });
 
   it('moves focus to Cancel when a run started elsewhere hides the control that had it', async () => {
-    for (const id of ['#spacing', '#adv', '#copies']) {
+    for (const id of ['#spacing', '#adv > summary', '#copies']) {
       panel = await mountPanel();
       await panel.deliver(sync({ ctx: CTX }));
-      panel.q<HTMLDetailsElement>('#adv')!.parentElement!.setAttribute('open', '');
+      panel.q<HTMLDetailsElement>('#adv')!.setAttribute('open', '');
       panel.q<HTMLElement>(id)!.focus();
       expect(document.activeElement, id).toBe(panel.q(id));
       // the run was started from the other surface (the tab or the Script's panel): the plugin says so
@@ -894,7 +894,7 @@ describe('structure and accessibility', () => {
     await panel.deliver(sync({ ctx: CTX }));
     expect(document.querySelectorAll('.p-button').length).toBeGreaterThanOrEqual(2);
     expect(panel.q('.p-inputnumber')).not.toBeNull();
-    expect(panel.q('details > summary#adv')).not.toBeNull();
+    expect(panel.q('details#adv > summary')).not.toBeNull();
     expect(panel.q('#spacing')!.getAttribute('aria-describedby')).toBe('spacing-help');
     expect(document.querySelector('label[for=spacing]')!.textContent).toBe('Spacing between parts');
     expect(panel.q<HTMLInputElement>('#spacing')!.value).toBe('2 mm'); // the unit is in the field
@@ -913,7 +913,7 @@ describe('structure and accessibility', () => {
     expect(panel.status()).toBe(''); // nothing ran: the page does not say "Ready."
     expect(panel.text('.idle .oui-empty-text')).toMatch(/The result is a new file; your project is not changed\.$/);
     expect(panel.q('#req')).toBeNull(); // nothing is missing: no Requirements section
-    for (const id of ['adv', 'help']) expect(panel.q(`#${id} .sum > svg`), id).not.toBeNull(); // both disclosures turn the same chevron
+    for (const id of ['adv', 'help']) expect(panel.q(`#${id} > summary svg`), id).not.toBeNull(); // both disclosures turn the same chevron
     expect(panel.q('#go svg')).not.toBeNull(); // the actions carry their icons
     expect(panel.q('.oui-appbar-mark svg')).not.toBeNull();
     expect(panel.q('#status')!.getAttribute('role')).toBe('status');
@@ -925,7 +925,7 @@ describe('structure and accessibility', () => {
   it('opens Advanced and changes the rotation with PrimeVue radio buttons', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
-    panel.q('#adv')!.click();
+    panel.q<HTMLElement>('#adv > summary')!.click();
     await panel.flush();
     expect(panel.q('fieldset')!.getAttribute('aria-describedby')).toBe('rotation-help');
     // The explanation is behind the (i) beside the legend, not a paragraph under the radios.
@@ -948,7 +948,7 @@ describe('structure and accessibility', () => {
   it('offers 90° steps as a third rotation option', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
-    panel.q('#adv')!.click();
+    panel.q<HTMLElement>('#adv > summary')!.click();
     await panel.flush();
     expect(document.querySelector('label[for=rotation-right]')!.textContent).toBe('90° steps only');
     panel.q('#rotation-right')!.click();
@@ -964,7 +964,7 @@ describe('structure and accessibility', () => {
   it('sends a copy limit with Fill only, and none when the field is empty', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
-    panel.q('#adv')!.click();
+    panel.q<HTMLElement>('#adv > summary')!.click();
     await panel.flush();
     expect(document.querySelector('label[for=copies]')!.textContent).toBe('Most copies to add when filling');
     expect(panel.q('#copies')!.getAttribute('aria-describedby')).toBe('copies-help');
