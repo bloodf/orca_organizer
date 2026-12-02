@@ -4,8 +4,8 @@ import InputNumber from 'primevue/inputnumber';
 import Message from 'primevue/message';
 import RadioButton from 'primevue/radiobutton';
 import { computed } from 'vue';
-import { OuiDetails, OuiHint, OuiIcon, OuiRequirement, OuiRequirementList } from '@orca-plugins/ui-foundation/src/components';
-import { arrange, chevronRight, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
+import { OuiDetails, OuiDisclosure, OuiHint, OuiIcon, OuiRequirement, OuiRequirementList } from '@orca-plugins/ui-foundation/src/components';
+import { arrange, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
 import { localeOf } from '../messages';
 import { MAX_COPIES, type Rotation } from '../protocol';
 import { useOrganizer } from '../useOrganizer';
@@ -81,8 +81,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
       </Button>
     </div>
 
-    <details class="more">
-      <summary id="adv"><span class="sum"><OuiIcon :icon="chevronRight" :size="14" />{{ s.adv }}<span class="oui-meta">{{ s.advMeta }}</span></span></summary>
+    <OuiDisclosure id="adv" class="more" :title="s.adv" :meta="s.advMeta">
       <div class="more-body">
         <fieldset class="rotation" aria-describedby="rotation-help">
           <legend id="rotation-label">{{ s.rotationLabel }}</legend>
@@ -113,11 +112,10 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
           />
         </div>
       </div>
-    </details>
+    </OuiDisclosure>
 
     <!-- What each control does, once, for those who ask: the controls point here with aria-describedby. -->
-    <details class="more">
-      <summary id="help"><span class="sum"><OuiIcon :icon="chevronRight" :size="14" />{{ s.help }}</span></summary>
+    <OuiDisclosure id="help" class="more" :title="s.help">
       <div class="more-body">
         <p id="subtitle" class="oui-meta">{{ s.sub }}</p>
         <dl class="terms">
@@ -129,7 +127,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
           <dd id="fill-help" class="oui-meta">{{ s.fillHelp }}</dd>
         </dl>
       </div>
-    </details>
+    </OuiDisclosure>
 
     <!-- What Arrange and Fill need: on the page only while something is missing (the banner above the form points here). -->
     <section v-if="missingReqs.length" class="reqs" aria-labelledby="req">
@@ -157,17 +155,14 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oui-s2); }
 /* The two things the page is for: larger than an ordinary control. */
 /* A label that does not fit (200 % zoom in the dock) wraps between words: the name of an action is never cut. */
-.actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: var(--oui-text-lg); white-space: normal; }
+/* 14 px sits between the foundation's text-md (13) and text-lg (15); 15 px cuts "Preencher a placa" at 200 % zoom in the dock. */
+.actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
 .actions :deep(.p-button-label) { flex: 0 1 auto; overflow-wrap: break-word; }
-/* The summary stays display: list-item (a flex summary has failed to toggle in older WebKit); the row is the inner span. */
-.more > summary { display: list-item; font-weight: 600; cursor: pointer; list-style: none; border-radius: var(--oui-radius); }
-.more > summary > .sum { display: flex; align-items: center; gap: var(--oui-s1); min-height: var(--oui-control-sm); min-width: 0; }
-.more > summary::-webkit-details-marker { display: none; }
-.sum > .oui-icon { color: var(--oui-muted); transition: transform var(--oui-fast); }
-.more[open] > summary .sum > .oui-icon { transform: rotate(90deg); }
-.sum > .oui-meta { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The meta beside the title, not pushed to the far edge, and cut rather than wrapped (200 % zoom in the dock). */
+.more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more :deep(.oui-disclosure-title) { flex: 0 1 auto; }
 .more + .more { margin-top: calc(-1 * var(--oui-s2)); }
-.more-body { display: grid; gap: var(--oui-s3); padding-top: var(--oui-s2); }
+.more-body { display: grid; gap: var(--oui-s3); }
 .rotation { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* The (i) sits on the legend's line: a legend cannot be a flex item, so it floats and the hint follows it. */
 .rotation legend { float: left; padding: 0; margin-inline-end: var(--oui-s1); font-size: var(--oui-text-sm); line-height: 22px; font-weight: 600; color: var(--oui-muted); }

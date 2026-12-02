@@ -93,7 +93,7 @@ try {
   }
   const deliver = (m) => evaluate(`window.__deliver(${JSON.stringify(m)}); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   const posts = () => evaluate('window.__posts.splice(0)');
-  const active = () => evaluate('(document.activeElement && (document.activeElement.id || (document.activeElement.dataset.test === "saved-open" ? "open" : ""))) || (document.activeElement === document.body ? "body" : document.activeElement.tagName)');
+  const active = () => evaluate('(document.activeElement && (document.activeElement.id || (document.activeElement.tagName === "SUMMARY" ? document.activeElement.parentElement.id : "") || (document.activeElement.dataset.test === "saved-open" ? "open" : ""))) || (document.activeElement === document.body ? "body" : document.activeElement.tagName)');
 
   // ---- measurements
   const MEASURE = `(() => {
@@ -296,8 +296,8 @@ try {
   // keyboard: Advanced, the rotation radio group
   await open({ theme: 'light', width: 280, language: 'en-US' });
   await S.idle('en_US');
-  await click('#adv'); await delay(300);
-  interaction.advancedExpanded = await evaluate('document.querySelector("#adv").parentElement.open');
+  await click('#adv > summary'); await delay(300);
+  interaction.advancedExpanded = await evaluate('document.querySelector("#adv").open');
   assert.equal(interaction.advancedExpanded, true, 'Advanced opens');
   // What Rotation does is behind its (i): it opens on keyboard focus and is the group's description.
   await evaluate('document.querySelector(".rotation .oui-hint-btn").focus()'); await delay(200);
@@ -308,11 +308,11 @@ try {
   assert(bubble.right > bubble.left && bubble.left >= 0 && bubble.right <= bubble.vw, `the copies (i) is cut by the dock: ${JSON.stringify(bubble)}`);
   if (only.test('organizer-advanced-light-en-dock280')) await shot('organizer-advanced-light-en-dock280');
   await evaluate('document.activeElement.blur()');
-  await click('#help'); await delay(200);
-  interaction.helpExpanded = await evaluate('document.querySelector("#help").parentElement.open');
+  await click('#help > summary'); await delay(200);
+  interaction.helpExpanded = await evaluate('document.querySelector("#help").open');
   assert.equal(interaction.helpExpanded, true, 'How it works opens');
-  await click('#help'); await delay(200);
-  assert.equal(await evaluate('document.querySelector("#help").parentElement.open'), false, 'How it works closes again');
+  await click('#help > summary'); await delay(200);
+  assert.equal(await evaluate('document.querySelector("#help").open'), false, 'How it works closes again');
   await evaluate('document.querySelector("#rotation-auto").focus()');
   for (let i = 0; i < 2; i++) { // Any angle, 90° steps only, Do not rotate
     for (const type of ['keyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
