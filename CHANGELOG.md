@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.6 (2026-12-02)
+
+- Shared Orca UI foundation 5.17.0: in a narrow window the app bar keeps whole words.
+- The browser check now fails if anything in the panel scrolls on its own: the page is the only thing that scrolls, in the dock, at 420 px, on a wide tab and at 200 % zoom.
+
 ## 0.17.5 (2026-12-02)
 
 - Shared Orca UI foundation 5.16.0. **Advanced** and **How it works** are the foundation's own disclosure, and in the light theme **Fill** (and other secondary buttons) has a visible edge, so it no longer looks disabled.
