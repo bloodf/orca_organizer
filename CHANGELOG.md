@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.8 (2026-12-03)
+
+- Projects with text or SVG parts arrange again. OrcaSlicer stores those parts with a tag the plugin's file reader refused, so the run stopped with "unbound prefix". Reported on Orca Cloud.
+- A fill that stops at the copy limit before the plate is full is centred on the plate, like an arrangement, instead of filling one corner. Asked for on Orca Cloud.
+
 ## 0.17.7 (2026-12-03)
 
 - Shared Orca UI foundation 5.18.1 (dependency update; no visible change in the panel).
