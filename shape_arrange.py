@@ -234,6 +234,22 @@ def _prefixes(text: str, uri: str) -> list[str]:
     return out
 
 
+def _xml(text: str | bytes) -> ET.Element:
+    """ET.fromstring, with every namespace prefix the document uses but never declares bound to a placeholder.
+    OrcaSlicer writes <slic3rpe:text> and <slic3rpe:shape> (text and SVG parts) into model_settings.config without
+    declaring slic3rpe, which expat refuses as "unbound prefix"; this reader never looks at those elements."""
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError:
+        doc = text.decode("utf-8") if isinstance(text, bytes) else text
+        used = set(re.findall(r"</?([A-Za-z_][\w.-]*):[A-Za-z_]", doc)) | set(re.findall(r"\s([A-Za-z_][\w.-]*):[\w.-]+\s*=", doc))
+        missing = sorted(used - set(re.findall(r"\sxmlns:([\w.-]+)\s*=", doc)) - {"xml", "xmlns"})
+        if not missing:
+            raise
+        decl = "".join(f' xmlns:{p}="urn:undeclared:{p}"' for p in missing)
+        return ET.fromstring(re.sub(r"<([A-Za-z_][\w.:-]*)", lambda m: f"<{m.group(1)}{decl}", doc, count=1))
+
+
 SUPPORTED_UNIT = "millimeter"
 
 
@@ -276,7 +292,7 @@ class Package:
 
     def _tree(self, name: str) -> ET.Element:
         if name not in self._trees:
-            root = ET.fromstring(self.zip.read(name))
+            root = _xml(self.zip.read(name))
             unit = root.get("unit", SUPPORTED_UNIT)
             if unit != SUPPORTED_UNIT:  # coordinates would be read as mm: refuse instead of misplacing
                 raise PlanError(f"{name}: 3MF unit '{unit}' is not supported; only {SUPPORTED_UNIT} files "
@@ -296,7 +312,7 @@ class Package:
         text = self._text("Metadata/model_settings.config")
         if not text:
             return out
-        root = ET.fromstring(text)
+        root = _xml(text)
         for obj in root.iter("object"):
             oid = obj.get("id")
             meta = {md.get("key"): md.get("value", "") for md in obj.findall("metadata")}
@@ -894,8 +910,12 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
             placed, failed, copies, bbox = alt
         elif p.fill and not failed:  # ponytail: greedy fill only as fallback, it is the slow path
             copies = _fill(prepared, occ, bbox, progress, p.copies)
-    if p.center and placed and not copies:
-        _center_layout(placed, blocked, bbox)
+    if p.center and placed:
+        if copies:  # a fill that stopped at the copy limit is a corner cluster: centre it like any layout
+            spots = [(s, x, y) for s, x, y, _ in placed.values()] + [(s, x, y) for _, s, x, y, _ in copies]
+            bbox = (min(x for _, x, _ in spots), min(y for _, _, y in spots),
+                    max(x + s.kernel.shape[1] for s, x, _ in spots), max(y + s.kernel.shape[0] for s, _, y in spots))
+        _center_layout(placed, blocked, bbox, copies)
     return placed, failed, copies
 
 
@@ -1396,19 +1416,22 @@ def _lattice_spots(valid: np.ndarray, v1, v2) -> list[tuple[int, int]]:
     return sorted(found, key=lambda t: (t[0] + t[1], t[0]))
 
 
-def _center_layout(placed, blocked, bbox):
+def _center_layout(placed, blocked, bbox, copies=None):
+    """Shift the placed parts, and fill copies with them, so the layout's bbox sits in the plate's middle."""
     ny, nx = blocked.shape
     dx = (nx - bbox[2] - bbox[0]) // 2
     dy = (ny - bbox[3] - bbox[1]) // 2
     if not (dx or dy):
         return
-    for s, x, y, _ in placed.values():
+    copies = copies if copies is not None else []
+    for s, x, y in [(s, x, y) for s, x, y, _ in placed.values()] + [(s, x, y) for _, s, x, y, _ in copies]:
         h, w = s.kernel.shape
         kx, ky = x + dx, y + dy
         if kx < 0 or ky < 0 or kx + w > nx or ky + h > ny or (blocked[ky:ky + h, kx:kx + w] & s.kernel).any():
             return  # shifted layout would hit an excluded area; keep it where it is
     for k, (s, x, y, c) in list(placed.items()):
         placed[k] = (s, x + dx, y + dy, c)
+    copies[:] = [(src, s, x + dx, y + dy, c) for src, s, x, y, c in copies]
 
 
 def _delta(angle_deg: float, src: np.ndarray, dst: np.ndarray) -> np.ndarray:
