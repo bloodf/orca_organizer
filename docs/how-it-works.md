@@ -76,7 +76,8 @@ settings and other plates are kept.
    stop fitting. It adds at most 300 copies per run, and the panel lists how
    many copies of each object were added. To add a set number, for example
    12 for an order, enter it in *Most copies to add when filling* under
-   **Advanced**; empty fills the plate.
+   **Advanced**; empty fills the plate. A fill that stops at the limit
+   before the plate is full is centred on the plate, like an arrangement.
 4. Allow the launch prompt the first time; this is how the plugin opens the
    arranged copy. The panel shows how many parts were placed, lists any
    that did not fit (moved into a row above the plate) and says whether

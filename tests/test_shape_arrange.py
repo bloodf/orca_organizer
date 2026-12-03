@@ -976,6 +976,42 @@ def test_by_object_clearance_is_kept_between_convex_hulls():
         assert gap >= 5 - 0.05, f"convex hulls only {gap:.2f} mm apart"
 
 
+def test_text_and_svg_parts_with_an_undeclared_prefix_are_read():
+    """Orca Cloud report "unbound prefix: line 27, column 3": OrcaSlicer writes <slic3rpe:text>/<slic3rpe:shape> for
+    text and SVG parts into model_settings.config without declaring slic3rpe."""
+    settings = {"printable_area": ["0x0", "80x0", "80x80", "0x80"]}
+    model_settings = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n <object id="1">\n'
+                      '  <metadata key="name" value="sign"/>\n  <part id="1" subtype="normal_part">\n'
+                      '   <slic3rpe:text text="Hi" font_id="x"/>\n  </part>\n  <part id="2" subtype="modifier_part">\n'
+                      '   <slic3rpe:shape filepath="a.svg" scale="1"/>\n  </part>\n </object>\n</config>\n')
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 50, 50))] * 2, settings, model_settings)
+        assert sa.Package(src).settings["names"] == {"1": "sign"}
+        report = sa.arrange_3mf(src, dst, sa.Params(spacing=2, step=90, res=0.5))
+        assert report["placed"] == 2, report
+    try:
+        sa._xml("<a><x:y></z:w></a>")
+    except sa.ET.ParseError:
+        pass   # still malformed: the real error is kept
+    else:
+        raise AssertionError("malformed XML was accepted")
+
+
+def test_fill_stopped_by_the_copy_limit_sits_in_the_middle():
+    """Orca Cloud request: on a big bed the copy limit left a triangle in one corner; the cluster is centred now."""
+    bed = 200.0
+    settings = {"printable_area": ["0x0", "200x0", "200x200", "0x200"]}
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 20, 20))], settings)
+        report = sa.arrange_3mf(src, dst, sa.Params(spacing=2, step=90, res=0.5, fill=True, copies=7))
+        assert report["placed"] == 1 and report["added"] == 7, report
+        xy = np.concatenate([np.concatenate([v[:, :2] for v, _ in it.parts]) for it in sa.Package(dst).items()])
+        middle = (xy.min(0) + xy.max(0)) / 2
+        assert np.all(np.abs(middle - bed / 2) <= 2), middle
+
+
 if __name__ == "__main__":
     test_plate_beyond_1_without_plate_list_is_refused()
     test_bad_project_setting_is_not_reported_as_bad_spacing()
@@ -1007,4 +1043,6 @@ if __name__ == "__main__":
     test_single_filament_plate_has_no_tower()
     test_painted_part_needs_a_tower()
     test_missing_plate_is_an_error()
+    test_text_and_svg_parts_with_an_undeclared_prefix_are_read()
+    test_fill_stopped_by_the_copy_limit_sits_in_the_middle()
     print("ok")
