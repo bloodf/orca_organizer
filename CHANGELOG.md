@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.7 (2026-12-03)
+
+- Shared Orca UI foundation 5.18.1 (dependency update; no visible change in the panel).
+- The browser check and the marketing screenshots use the foundation's shared headless Chrome launcher: one browser per run, at most four on the machine, always cleaned up.
+
 ## 0.17.6 (2026-12-02)
 
 - Shared Orca UI foundation 5.17.0: in a narrow window the app bar keeps whole words.
