@@ -7,14 +7,13 @@
 //
 // Every state is drawn in the six languages (en, pt-BR, es, de, zh-CN, pl), light and dark, at the dock and tab sizes.
 // Not Orca: no real WebView, theme, app_language(), clipboard permission or plugin. Those stay with the user.
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { launch } from '@orca-plugins/ui-foundation/testing/chrome.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -42,38 +41,14 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/panel.html`;
 
-// ---- owned Chrome
-const profile = await mkdtemp(join(tmpdir(), 'orca-organizer-cdp-'));
-const browser = spawn(chromePath, ['--headless=new', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--use-mock-keychain', '--password-store=basic', '--disable-gpu',
-  '--disable-background-networking', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
-  { stdio: ['ignore', 'ignore', 'pipe'] });
-let chromeLog = '';
-browser.stderr.on('data', (c) => { chromeLog += c; });
+// ---- owned Chrome: the foundation's shared launcher (one browser, at most 4 on the machine, cleanup on any exit)
+if (args.includes('--chrome')) process.env.CHROME = chromePath;
+const chrome = await launch();
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-let socket;
 const notes = [];
 try {
-  let port;
-  for (let i = 0; i < 1200 && !port; i++) { try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; } catch { await delay(25); } }
-  assert(port, 'Chrome did not start');
-  const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
-  socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { socket.onopen = res; socket.onerror = rej; });
-  let nextId = 0;
-  const pending = new Map();
-  const events = [];
-  socket.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result); }
-    else if (m.method) events.push(m);
-  };
-  const call = (method, params = {}) => new Promise((resolve_, reject) => { const id = ++nextId; pending.set(id, { resolve: resolve_, reject }); socket.send(JSON.stringify({ id, method, params })); });
-  const evaluate = async (expression) => {
-    const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
-    return r.result.value;
-  };
-  await call('Page.enable'); await call('Runtime.enable'); await call('Log.enable'); await call('Network.enable');
+  const { call, evaluate, events } = await chrome.newPage();   // Page and Runtime already enabled
+  await call('Log.enable'); await call('Network.enable');
 
   // The mock host bridge: what Orca injects. Posts are recorded, messages are delivered by the driver.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -403,10 +378,6 @@ try {
   assert.deepEqual(summary.nestedScroll, [], 'one scroll owner per view: no scroller inside a scrolling ancestor or page');
   assert.deepEqual(summary.cutByTranslation, [], 'no translation is cut where English is shown whole');
 } finally {
-  socket?.close();
-  browser.kill('SIGTERM');
-  await new Promise((r) => (browser.exitCode !== null ? r() : browser.once('exit', r)));
+  await chrome.close();
   server.close();
-  await writeFile(join(out, 'chrome.log'), chromeLog);
-  await rm(profile, { recursive: true, force: true });
 }
