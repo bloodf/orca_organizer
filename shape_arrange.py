@@ -4012,10 +4012,13 @@ class _Job:
             self.state, self.error = state, state == "failed"
         if state == "cancelled":
             self._drop_snapshot()
+        else:  # failed: the snapshot stays for diagnosis, as an old job any window may prune
+            (self.src.parent / RUNNING_FILE).unlink(missing_ok=True)
         self.post(text, msg, done=True)
 
     def _drop_snapshot(self):
         self.src.unlink(missing_ok=True)
+        (self.src.parent / RUNNING_FILE).unlink(missing_ok=True)
         try:
             self.src.parent.rmdir()
         except OSError:
@@ -4110,6 +4113,7 @@ class _Job:
 
 JOBS_KEEP = 10  # job folders kept, the new run's included; only failed or interrupted runs leave one behind
 JOBS_MAX_AGE = 30 * 24 * 3600.0  # s: older job folders are removed whatever their count
+RUNNING_FILE = "running"  # in a job folder while its run is active, in whichever OrcaSlicer window runs it
 
 PREFS_FILE = "settings.json"  # in the plugin's storage folder: the panel settings of the last run
 
@@ -4262,39 +4266,57 @@ class _Session:
                 folder = Path(self.storage())
             except Exception:  # storage not known yet (outside a plugin callback): read it on a later call
                 return {}
-            self._prefs = {}
-            try:
-                raw = json.loads((folder / PREFS_FILE).read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                raw = {}
-            except Exception:  # unreadable or not JSON: start from defaults
-                import traceback
-
-                traceback.print_exc()
-                raw = {}
-            raw = raw if isinstance(raw, dict) else {}
-            spacing, copies = raw.get("spacing"), raw.get("copies")
-            if isinstance(spacing, (int, float)) and not isinstance(spacing, bool) and math.isfinite(spacing) \
-                    and spacing >= 0:
-                self._prefs["spacing"] = spacing
-            if raw.get("rotation") in ROTATIONS:
-                self._prefs["rotation"] = raw["rotation"]
-            if isinstance(copies, int) and not isinstance(copies, bool) and 1 <= copies <= MAX_COPIES:
-                self._prefs["copies"] = copies
+            self._prefs = self._read_prefs(folder) or {}
         return dict(self._prefs)
+
+    @staticmethod
+    def _read_prefs(folder: Path) -> dict | None:
+        """The valid settings in folder/settings.json: {} when there is none or it is not JSON, None when it
+        could not be read just now (another window replacing it, say), so nobody overwrites it then."""
+        try:
+            raw = json.loads((folder / PREFS_FILE).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            raw = {}
+        except Exception as e:  # unreadable or not JSON
+            import traceback
+
+            traceback.print_exc()
+            if isinstance(e, OSError):
+                return None
+            raw = {}
+        raw = raw if isinstance(raw, dict) else {}
+        out = {}
+        spacing, copies = raw.get("spacing"), raw.get("copies")
+        if isinstance(spacing, (int, float)) and not isinstance(spacing, bool) and math.isfinite(spacing) \
+                and spacing >= 0:
+            out["spacing"] = spacing
+        if raw.get("rotation") in ROTATIONS:
+            out["rotation"] = raw["rotation"]
+        if isinstance(copies, int) and not isinstance(copies, bool) and 1 <= copies <= MAX_COPIES:
+            out["copies"] = copies
+        return out
 
     def _remember(self, action: str, data: dict, p: Params):
         """Keep the settings of a run that starts. Arrange leaves the copy limit as it was; a failed
-        write is logged and the run goes on."""
-        prefs = {**self.prefs(), "spacing": p.spacing, "rotation": data.get("rotation", "auto")}
-        if action == "fill":
-            prefs.pop("copies", None)
-            if "copies" in data:
-                prefs["copies"] = p.copies
-        self._prefs = prefs
+        write is logged and the run goes on. The file is read again first: another OrcaSlicer window may have
+        saved its own run since this one read it."""
+        def merged(base: dict) -> dict:
+            prefs = {**base, "spacing": p.spacing, "rotation": data.get("rotation", "auto")}
+            if action == "fill":
+                prefs.pop("copies", None)
+                if "copies" in data:
+                    prefs["copies"] = p.copies
+            return prefs
+
         tmp = None
         try:
             path = Path(self.storage()) / PREFS_FILE
+            # ponytail: re-read then replace, no lock; two windows starting a run in the same instant can still race
+            current = self._read_prefs(path.parent)
+            if current is None:  # cannot be read just now: keep what is saved, remember this run for this window
+                self._prefs = merged(self.prefs())
+                return
+            prefs = self._prefs = merged(current)
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")
             tmp.write_text(json.dumps(prefs), encoding="utf-8")
@@ -4334,6 +4356,8 @@ class _Session:
         found.sort(key=lambda t: t[0], reverse=True)
         cutoff = time.time() - JOBS_MAX_AGE
         for n, (mtime, folder) in enumerate(found):
+            if (folder / RUNNING_FILE).exists() and mtime >= cutoff:  # running in another window (a crash's: by age)
+                continue
             if n >= JOBS_KEEP - 1 or mtime < cutoff:
                 try:
                     shutil.rmtree(folder)
@@ -4370,6 +4394,7 @@ class _Session:
             src.unlink(missing_ok=True)
             work.rmdir()
             raise
+        (work / RUNNING_FILE).write_bytes(b"")
         job = self.job = _Job(self, job_id, p, f"{stem}, plate {p.plate}", src, dst, project)
         self.lang = _host_language() or self.lang
         info = _context_info()
@@ -4531,7 +4556,12 @@ def _icon_path() -> str:
     try:
         if not path.is_file() or path.read_bytes() != ICON_PNG:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(ICON_PNG)
+            tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")  # another window may be reading it
+            try:
+                tmp.write_bytes(ICON_PNG)
+                tmp.replace(path)
+            finally:
+                tmp.unlink(missing_ok=True)
     except OSError:
         return ""
     return str(path)
