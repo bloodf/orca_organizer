@@ -1183,6 +1183,39 @@ def test_command_line_arranges_fills_and_draws_a_preview():
             sys.argv = argv
 
 
+
+def test_copies_may_be_a_whole_float_but_nothing_else():
+    assert sa.check_params(sa.Params(fill=True, copies=10.0)).copies == 10
+    assert type(sa.check_params(sa.Params(fill=True, copies=10.0)).copies) is int
+    for bad in (10.5, True, math.nan, math.inf, -math.inf, 0.0, 301.0, "10", None):
+        e = expect_error(lambda: sa.check_params(sa.Params(fill=True, copies=bad)), "copies")
+        assert e.code == "bad_copies", bad
+
+
+def test_settings_that_are_not_numbers_are_explained():
+    def project(settings):
+        src = Path(d, "in.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 20, 20))], {}, settings)
+        return src
+
+    with tempfile.TemporaryDirectory() as d:
+        for settings, key in (
+            ('<config><plate><metadata key="plater_id" value="abc"/></plate></config>', "plater_id"),
+            ('<config><plate><metadata key="plater_id" value="1"/><model_instance><metadata key="object_id" value="1"/>'
+             '<metadata key="instance_id" value="x"/></model_instance></plate></config>', "instance_id"),
+            ('<config><plate><metadata key="plater_id" value="1"/><model_instance><metadata key="object_id" value="1"/>'
+             '<metadata key="instance_id"/></model_instance></plate></config>', "instance_id"),
+            ('<config><object id="1"><metadata key="extruder" value="red"/><part id="1"/></object></config>', "extruder"),
+            ('<config><object id="1"><part id="1"><metadata key="extruder" value="2.5"/></part></object></config>',
+             "extruder"),
+        ):
+            src = project(settings)
+            e = expect_error(lambda: sa.plan_3mf(src, sa.Params()), key)
+            assert isinstance(e, sa.PlanError) and e.code == "bad_settings", (key, e)
+            why, nxt = sa.error_en(sa.error_args(e))
+            assert "not a number" in why and nxt.startswith("Save the project again"), why
+
+
 if __name__ == "__main__":
     test_plate_beyond_1_without_plate_list_is_refused()
     test_bad_project_setting_is_not_reported_as_bad_spacing()
@@ -1226,4 +1259,6 @@ if __name__ == "__main__":
     test_plan_refuses_an_empty_plate_and_a_bed_smaller_than_the_grid()
     test_geometry_helpers_at_their_limits()
     test_command_line_arranges_fills_and_draws_a_preview()
+    test_copies_may_be_a_whole_float_but_nothing_else()
+    test_settings_that_are_not_numbers_are_explained()
     print("ok")

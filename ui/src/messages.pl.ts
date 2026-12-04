@@ -111,6 +111,7 @@ export function pl(num: Num, _plural: Plural): Strings {
         'Przelicz model na milimetry w OrcaSlicer, zapisz go i spróbuj jeszcze raz.',
       ],
       no_build: ['Plik projektu nie zawiera sekcji build.', 'Zapisz projekt ponownie w OrcaSlicer i spróbuj jeszcze raz.'],
+      bad_settings: ['Plik projektu zawiera ustawienie, które nie jest liczbą.', 'Zapisz projekt ponownie w OrcaSlicer i spróbuj jeszcze raz.'],
       build_layout: [
         'Układu pliku projektu nie da się bezpiecznie edytować.',
         'Zapisz projekt ponownie w OrcaSlicer (plik zostanie zapisany od nowa) i spróbuj jeszcze raz.',

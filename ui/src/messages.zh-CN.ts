@@ -88,6 +88,7 @@ export function zhCN(num: Num): Strings {
       no_model: ['项目文件中没有 3D 模型。', '请在 OrcaSlicer 中重新保存项目后重试。'],
       bad_unit: (a: { unit: string }): Cause => ['项目使用的单位是 ' + a.unit + '；只能摆放以毫米为单位的项目。', '请在 OrcaSlicer 中将模型转换为毫米，保存后重试。'],
       no_build: ['项目文件中没有构建（build）部分。', '请在 OrcaSlicer 中重新保存项目后重试。'],
+      bad_settings: ['项目文件中有一项设置不是数字。', '请在 OrcaSlicer 中重新保存项目后重试。'],
       build_layout: ['无法安全地编辑该项目文件的结构。', '请在 OrcaSlicer 中重新保存项目（这会重写文件）后重试。'],
       plate_missing: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 不在项目的盘列表中。', '请选择一个已有的盘后重试。'],
       plate_gone: (a: { plate: number; plates: number }): Cause => ['盘 ' + a.plate + ' 不存在：项目共有 ' + a.plates + ' 个盘。', '请选择一个已有的盘后重试。'],

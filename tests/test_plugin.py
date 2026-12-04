@@ -1455,6 +1455,80 @@ def test_requirements_check_is_not_started_twice():
         sa._checking.clear()
 
 
+
+def test_rearranging_the_opened_copy_keeps_one_suffix_in_its_name():
+    """The plugin opens each copy, so the next run's project is the last copy: its name must not grow."""
+    import re as _re
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        started, release = gate(sa)
+        release.set()
+        for _ in range(10):
+            sa._panel.on_message({"action": "arrange", "spacing": 1})
+            job = sa._session.job
+            name = job.dst.name
+            assert len(_re.findall(r"-arranged-\d{8}-\d{6}-[0-9a-f]{6}", name)) == 1, name
+            assert _re.fullmatch(r"My Project-arranged-\d{8}-\d{6}-[0-9a-f]{6}\.3mf", name), name
+            job.cancel()
+            join(job)
+            log["project_path"] = str(tmp / "storage" / name)  # OrcaSlicer now has the copy open
+        log["project_path"] = str(tmp / "my-arranged-plan.3mf")  # a name that only looks like it is kept whole
+        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        assert sa._session.job.dst.name.startswith("my-arranged-plan-arranged-")
+        sa._session.job.cancel()
+        join(sa._session.job)
+
+
+def test_a_requirements_check_that_cannot_start_says_why_and_can_be_retried():
+    sa = t.sa
+    real = sa.threading.Thread
+
+    class Refused:
+        def __init__(self, **kw):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+    saved = sa._DEPS
+    try:
+        sa._DEPS = None
+        sa.threading.Thread = Refused
+        sa._warm_deps()
+        assert not sa._checking.is_set(), "a check that never started must not look like it is running"
+        rows = sa.requirements(wait=False)
+        assert [r["status"] for r in rows] == ["missing", "missing"], rows
+        assert all("can't start new thread" in r["detail"] for r in rows), rows
+        sa.threading.Thread = real
+        sa._warm_deps(refresh=True)  # Check again
+        end = time.monotonic() + DEADLINE
+        while sa._checking.is_set():
+            assert time.monotonic() < end
+            time.sleep(0.01)
+        assert [r["status"] for r in sa.requirements(wait=False)] == ["ok", "ok"]
+    finally:
+        sa.threading.Thread, sa._DEPS = real, saved
+        sa._checking.clear()
+
+
+def test_page_copies_sent_as_a_whole_float_are_accepted():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        started, release = gate(sa)
+        sa._panel.on_message({"action": "fill", "spacing": 2, "copies": 10.0})
+        job = sa._session.job
+        assert job is not None and job.p.copies == 10 and type(job.p.copies) is int, log["posts"][-1]
+        job.cancel()
+        release.set()
+        join(job)
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1506,4 +1580,7 @@ if __name__ == "__main__":
     test_storage_and_icon_when_the_host_does_not_answer()
     test_script_shows_the_open_panel_instead_of_a_second_one()
     test_requirements_check_is_not_started_twice()
+    test_rearranging_the_opened_copy_keeps_one_suffix_in_its_name()
+    test_a_requirements_check_that_cannot_start_says_why_and_can_be_retried()
+    test_page_copies_sent_as_a_whole_float_are_accepted()
     print("ok")

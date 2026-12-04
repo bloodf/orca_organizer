@@ -98,6 +98,7 @@ export function es(num: Num, plural: Plural): Strings {
         'Convierte el modelo a milímetros en OrcaSlicer, guárdalo y vuelve a intentarlo.',
       ],
       no_build: ['El archivo del proyecto no tiene la sección de construcción (build).', 'Guarda el proyecto de nuevo en OrcaSlicer y vuelve a intentarlo.'],
+      bad_settings: ['El archivo del proyecto tiene un ajuste que no es un número.', 'Guarda el proyecto de nuevo en OrcaSlicer y vuelve a intentarlo.'],
       build_layout: [
         'La estructura del archivo del proyecto no se puede editar de forma segura.',
         'Guarda el proyecto de nuevo en OrcaSlicer (esto reescribe el archivo) y vuelve a intentarlo.',
