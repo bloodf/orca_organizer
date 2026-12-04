@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.9 (2026-12-04)
+
+- The saved copy shows the time of this run when the project you arranged is itself an earlier arranged copy. It showed the earlier run's time.
+- More tests for unusual project files, host versions and file system errors (no change in behaviour).
+
 ## 0.17.8 (2026-12-03)
 
 - Projects with text or SVG parts arrange again. OrcaSlicer stores those parts with a tag the plugin's file reader refused, so the run stopped with "unbound prefix". Reported on Orca Cloud.
