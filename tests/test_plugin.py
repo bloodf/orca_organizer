@@ -1779,6 +1779,50 @@ def test_settings_held_by_a_stuck_window_are_left_alone():
         assert json.loads(path.read_text(encoding="utf-8")) == {"spacing": 1, "rotation": "keep", "copies": 7}
 
 
+
+def test_a_poll_never_sees_a_finished_job_with_its_running_text():
+    """_end changes the state; a poll right after must already get the final text and message with it."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        real_init, seen = sa._Job.__init__, []
+
+        class WatchedLock:  # what a poll would read the moment the worker lets go of the lock
+            def __init__(self, job):
+                self.job, self.inner = job, threading.Lock()
+
+            def __enter__(self):
+                return self.inner.__enter__()
+
+            def __exit__(self, *exc):
+                self.inner.__exit__(*exc)
+                if not self.job.active and threading.current_thread() is self.job.thread and not seen:
+                    seen.append(None)  # first: snapshot() takes this lock again
+                    seen[0] = self.job.snapshot()
+
+        def init(self, *a, **kw):
+            real_init(self, *a, **kw)
+            self.lock = WatchedLock(self)
+
+        def broken(src, p, progress=None, **kw):
+            progress(0, 1, sa.Phase("Placing parts", "place"))
+            raise RuntimeError("geometry exploded")
+        sa._Job.__init__, real_plan = init, sa.plan_3mf
+        sa.plan_3mf = broken
+        try:
+            page.on_message({"action": "arrange", "spacing": 1})
+            join(sa._session.job)
+        finally:
+            sa._Job.__init__, sa.plan_3mf = real_init, real_plan
+        [snap] = seen
+        assert not snap["busy"] and snap["error"], snap
+        assert snap["msg"]["code"] == "failed" and "geometry exploded" in snap["text"], snap
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1842,4 +1886,5 @@ if __name__ == "__main__":
     test_settings_are_not_sent_until_they_are_known()
     test_two_windows_saving_settings_at_once_lose_nothing()
     test_settings_held_by_a_stuck_window_are_left_alone()
+    test_a_poll_never_sees_a_finished_job_with_its_running_text()
     print("ok")
