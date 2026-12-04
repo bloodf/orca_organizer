@@ -101,6 +101,7 @@ export function de(num: Num, plural: Plural): Strings {
         'Wandeln Sie das Modell in OrcaSlicer in Millimeter um, speichern Sie es und versuchen Sie es noch einmal.',
       ],
       no_build: ['Die Projektdatei enthält keinen Build-Abschnitt.', 'Speichern Sie das Projekt erneut in OrcaSlicer und versuchen Sie es noch einmal.'],
+      bad_settings: ['Die Projektdatei enthält eine Einstellung, die keine Zahl ist.', 'Speichern Sie das Projekt erneut in OrcaSlicer und versuchen Sie es noch einmal.'],
       build_layout: [
         'Der Aufbau der Projektdatei lässt sich nicht sicher bearbeiten.',
         'Speichern Sie das Projekt erneut in OrcaSlicer (dabei wird die Datei neu geschrieben) und versuchen Sie es noch einmal.',

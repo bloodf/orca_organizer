@@ -114,6 +114,7 @@ function en(num: Num) {
         'Convert the model to millimetres in OrcaSlicer, save it and retry.',
       ],
       no_build: ['The project file has no build section.', 'Save the project again in OrcaSlicer and retry.'] as Cause,
+      bad_settings: ['The project file has a setting that is not a number.', 'Save the project again in OrcaSlicer and retry.'] as Cause,
       build_layout: [
         "The project file's layout cannot be edited safely.",
         'Save the project again in OrcaSlicer (this rewrites the file) and retry.',
@@ -278,6 +279,7 @@ function ptBR(num: Num): Strings {
         'Converta o modelo para milímetros no OrcaSlicer, salve e tente novamente.',
       ],
       no_build: ['O arquivo do projeto não tem a seção de montagem (build).', 'Salve o projeto de novo no OrcaSlicer e tente novamente.'],
+      bad_settings: ['O arquivo do projeto tem uma configuração que não é um número.', 'Salve o projeto de novo no OrcaSlicer e tente novamente.'],
       build_layout: [
         'A estrutura do arquivo do projeto não pode ser editada com segurança.',
         'Salve o projeto de novo no OrcaSlicer (isso reescreve o arquivo) e tente novamente.',

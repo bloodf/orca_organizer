@@ -4,6 +4,7 @@
   "bad_number",
   "bad_res",
   "bad_rotation",
+  "bad_settings",
   "bad_step",
   "bad_unit",
   "bed_small",
@@ -610,6 +611,72 @@
     "detail": "d"
    },
    "text": "Could not start: The project file's layout cannot be edited safely.\nNext: Save the project again in OrcaSlicer (this rewrites the file) and retry.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "arrange",
+    "code": "failed",
+    "cause": {
+     "code": "bad_settings",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not arrange.\nThe project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
+     "code": "bad_settings",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not fill.\nThe project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "error": true
+  },
+  {
+   "msg": {
+    "code": "start_failed",
+    "cause": {
+     "code": "bad_settings",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "Could not start: The project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
    "error": true
   },
   {
