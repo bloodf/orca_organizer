@@ -394,6 +394,14 @@ describe('result', () => {
     expect(panel.text('.oui-saved-meta')).toBe('Platte 2 gefüllt · 19:55');
   });
 
+  it('reads the time of this copy, not of the arranged copy the project was opened from', async () => {
+    panel = await finished();
+    // Arranging the opened copy again: its stem already carries the first run's stamp.
+    const path = '/s/P-arranged-20261111-080000-aaaaaa-arranged-20261111-195500-1f3ffe.3mf';
+    await panel.deliver({ job: 'j1', busy: false, path, text: 'x', msg: { ...doneMsg, action: 'arrange' } });
+    expect(panel.text('.oui-saved-meta')).toMatch(/^Plate 2 arranged · 7:55\sPM$/);
+  });
+
   it('makes Open the step to take when the copy was not opened, and shows the path only when it must be found by hand', async () => {
     panel = await finished();
     const result = (open: string) => panel.deliver({ job: 'j1', busy: false, path: '/s/P-arranged.3mf', text: 'x', msg: { ...doneMsg, open, detail: 'boom' } as never });

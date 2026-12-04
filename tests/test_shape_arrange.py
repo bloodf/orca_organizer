@@ -1012,6 +1012,177 @@ def test_fill_stopped_by_the_copy_limit_sits_in_the_middle():
         assert np.all(np.abs(middle - bed / 2) <= 2), middle
 
 
+# ---------------------------------------------------------------- edge cases of reading and writing a 3MF
+
+CORE_NS = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"'
+
+
+def raw_project(path: Path, main: str, extra=None):
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("3D/3dmodel.model", main)
+        for name, body in (extra or {}).items():
+            z.writestr(name, body)
+
+
+def test_malformed_and_incomplete_projects_are_refused_with_their_cause():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        with zipfile.ZipFile(src, "w") as z:  # no 3D model part at all
+            z.writestr("Metadata/project_settings.config", "{}")
+        assert expect_error(lambda: sa.Package(src), "no 3D model").code == "no_model"
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources/></model>')  # no <build>
+        pkg = sa.Package(src)
+        assert expect_error(pkg.items, "no <build>").code == "no_build"
+        pkg.close()
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources/><build/></model>',
+                    {"Metadata/model_settings.config": "<config><object id='1'>"})  # truncated: not a prefix problem
+        expect_error(lambda: sa.Package(src), exc=sa.ET.ParseError)
+        # an item whose object is not in the file
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources/><build><item objectid="9"/></build></model>')
+        pkg = sa.Package(src)
+        expect_error(pkg.items, "object 9 not found")
+        pkg.close()
+        expect_error(lambda: sa.Package(Path(d, "missing.3mf")), exc=FileNotFoundError)
+
+
+def test_items_without_transform_modifiers_and_empty_meshes_are_read():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        modifier = mesh_xml(2, box(0, 0, 5, 5))
+        empty = '<object id="3" type="model"><mesh><vertices/><triangles/></mesh></object>'
+        parent = ('<object id="4" type="model"><components><component objectid="1"/>'
+                  '<component objectid="2"/><component objectid="3"/></components></object>')
+        main = (f'<model unit="millimeter" {CORE_NS}><resources>{mesh_xml(1, box(0, 0, 10, 10))}{modifier}{empty}'
+                f'{parent}</resources><build><item objectid="4"/></build></model>')
+        settings = ('<config><object id="4"><part id="1" subtype="normal_part"/><part id="2" subtype="modifier_part"/>'
+                    '<part id="3"/></object></config>')  # no name: "object 4"
+        raw_project(src, main, {"Metadata/model_settings.config": settings})
+        pkg = sa.Package(src)
+        [it] = pkg.items()
+        assert np.array_equal(it.transform, np.eye(4)) and it.name == "object 4"
+        assert len(it.parts) == 1 and it.filaments == {1} and not it.painted, it  # modifier and empty mesh skipped
+        assert pkg.clearance(1) == 0.0 and pkg.prime_tower(1, [it]) is None
+        pkg.close()
+
+
+def test_print_by_object_clearance_reads_lists_and_empty_values():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        for value, want in (([], 0.0), (["12", "30"], 30.0), ("", 0.0), (None, 0.0), ("7.5", 7.5)):
+            simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 20, 20))],
+                           {"print_sequence": "by object", "extruder_clearance_radius": value})
+            pkg = sa.Package(src)
+            assert pkg.clearance(1) == want, (value, pkg.clearance(1))
+            pkg.close()
+
+
+def test_prime_tower_without_a_position_reserves_nothing():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 20, 20))], {"enable_prime_tower": "1"})
+        pkg = sa.Package(src)
+        it = pkg.items()[0]
+        it.filaments = {1, 2}
+        assert pkg.prime_tower(1, [it]) is None  # no wipe_tower_x / _y
+        pkg.close()
+
+
+def test_writing_into_an_empty_build_and_items_without_transform():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources>{mesh_xml(1, box(0, 0, 5, 5))}</resources>'
+                         f'<build /></model>')
+        pkg = sa.Package(src)
+        pkg.write(dst, {}, [("1", np.eye(4))])
+        out = sa.Package(dst)
+        assert [it.object_id for it in out.items()] == ["1"]
+        out.close()
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources>{mesh_xml(1, box(0, 0, 5, 5))}</resources>'
+                         f'<build><item objectid="1"/></build></model>')
+        pkg = sa.Package(src)
+        moved = np.eye(4)
+        moved[:2, 3] = (7, 8)
+        pkg.write(dst, {0: moved})
+        out = sa.Package(dst)
+        assert np.allclose(out.items()[0].transform, moved)
+        out.close()
+
+
+def test_plate_instances_need_the_plate_in_the_list():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        make_project(src)
+        pkg = sa.Package(src)
+        text = pkg._text("Metadata/model_settings.config")
+        assert expect_error(lambda: pkg._add_plate_instances(text, [("2", np.eye(4))], 5), "plate 5").code == "plate_missing"
+        assert pkg._add_plate_instances("<config/>", [("2", np.eye(4))], 5) == "<config/>"  # no plate list: plate 1
+        pkg.close()
+
+
+def test_output_that_appears_while_writing_is_not_overwritten():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        make_project(src)
+        pkg = sa.Package(src)
+        real = pkg.zip.close
+
+        def close_and_race():
+            real()
+            pkg.zip.close = real  # once: another program saves the same name while the copy is written
+            dst.write_bytes(b"someone else")
+        pkg.zip.close = close_and_race
+        expect_error(lambda: pkg.write(dst, {}, overwrite=False), "already exists", exc=FileExistsError)
+        assert dst.read_bytes() == b"someone else" and [p.name for p in Path(d).iterdir() if p.suffix == ".tmp"] == []
+
+
+def test_plan_refuses_an_empty_plate_and_a_bed_smaller_than_the_grid():
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        raw_project(src, f'<model unit="millimeter" {CORE_NS}><resources>{mesh_xml(1, box(0, 0, 5, 5))}</resources>'
+                         f'<build><item objectid="1" printable="0"/></build></model>')
+        assert expect_error(lambda: sa.plan_3mf(src, sa.Params()), "no printable").code == "plate_empty"
+        simple_project(src, [box(0, 0, 0.5, 0.5)], [(0, tf(0, 0, 0))],
+                       {"printable_area": ["0x0", "0.8x0", "0.8x0.8", "0x0.8"]})
+        e = expect_error(lambda: sa.plan_3mf(src, sa.Params(spacing=0, res=0.5)), "smaller than")
+        assert e.code == "bed_small" and e.args_ == {"res": 0.5}
+
+
+def test_geometry_helpers_at_their_limits():
+    flat = [(np.array([[0.0, 0, 0], [1, 1, 0], [2, 2, 0]]), np.array([[0, 1, 2]]))]
+    assert sa._hull_parts(flat) is flat  # a line has no hull to fill
+    m = np.array([[True, False], [False, False]])
+    out = sa._dilate(m, 0)
+    assert np.array_equal(out, m) and out is not m
+    assert sa._plate_of(sa.Item(0, "1", np.eye(4)), sa.DEFAULT_BED, 1) is None  # no parts: on no plate
+    origin, blocked = sa._bed_grid([(0, 0), (10, 0), (10, 10), (0, 10)], [[(0, 0), (4, 0), (4, 4), (0, 4)]], 1.0)
+    assert blocked[1, 1] and not blocked[7, 7]  # the excluded corner is blocked, the rest is free
+    assert sa._mat_from_3mf(None).tolist() == np.eye(4).tolist()
+
+
+
+def test_command_line_arranges_fills_and_draws_a_preview():
+    import contextlib
+    import io
+    import runpy
+
+    with tempfile.TemporaryDirectory() as d:
+        src, dst, png = Path(d, "in.3mf"), Path(d, "out.3mf"), Path(d, "out.png")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 5, 5))], {})  # no printer settings: --bed says
+        argv, out, err = sys.argv, io.StringIO(), io.StringIO()
+        try:
+            for extra in ([], ["--auto"]):
+                sys.argv = ["shape_arrange.py", str(src), str(dst), "--bed", "60x40", "--fill", "--copies", "3",
+                            "--preview", str(png), *extra]
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    runpy.run_path(str(Path(sa.__file__)), run_name="__main__")
+                report = json.loads(out.getvalue())
+                out.seek(0), out.truncate()
+                assert report["placed"] == 1 and report["added"] == 3 and report["output"] == str(dst), report
+                assert Image.open(png).size == (180, 120) and "Footprint" in err.getvalue()
+        finally:
+            sys.argv = argv
+
+
 if __name__ == "__main__":
     test_plate_beyond_1_without_plate_list_is_refused()
     test_bad_project_setting_is_not_reported_as_bad_spacing()
@@ -1045,4 +1216,14 @@ if __name__ == "__main__":
     test_missing_plate_is_an_error()
     test_text_and_svg_parts_with_an_undeclared_prefix_are_read()
     test_fill_stopped_by_the_copy_limit_sits_in_the_middle()
+    test_malformed_and_incomplete_projects_are_refused_with_their_cause()
+    test_items_without_transform_modifiers_and_empty_meshes_are_read()
+    test_print_by_object_clearance_reads_lists_and_empty_values()
+    test_prime_tower_without_a_position_reserves_nothing()
+    test_writing_into_an_empty_build_and_items_without_transform()
+    test_plate_instances_need_the_plate_in_the_list()
+    test_output_that_appears_while_writing_is_not_overwritten()
+    test_plan_refuses_an_empty_plate_and_a_bed_smaller_than_the_grid()
+    test_geometry_helpers_at_their_limits()
+    test_command_line_arranges_fills_and_draws_a_preview()
     print("ok")
