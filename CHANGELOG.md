@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.11 (2026-12-04)
+
+- Two OrcaSlicer windows open at once no longer undo each other's remembered settings (spacing, rotation, copy limit). A settings file that cannot be read for a moment is no longer overwritten.
+- A run in one window no longer deletes the project snapshot of a run still going in another window.
+- The tab icon is never loaded half written when two windows start together.
+
 ## 0.17.10 (2026-12-04)
 
 - Arranging the copy the plugin opened no longer adds another "-arranged-…" to the new copy's name each time; the old stamp is replaced, so names stay short.
