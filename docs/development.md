@@ -8,7 +8,12 @@ in [how-it-works.md](how-it-works.md); releasing is in [release.md](release.md).
 The Organizer tab and the Script's dock panel are one Vue 3 + PrimeVue 5 app in `ui/` (see
 `ui/README.md`), built on the shared Orca UI foundation (version pinned in `ui/package.json`; OrcaSlicer's neutral surfaces; sky only on the mark and the open tab). The plugin stays a single `.py` file: `cd ui && npm ci --ignore-scripts && npm run build`
 compiles the app into one offline HTML file and embeds it in `shape_arrange.py` (`PANEL_HTML`).
-Editing `ui/src` without rebuilding is caught by CI and by `tests/test_panel_js.py`. Python users who
+Editing `ui/src` without rebuilding is caught by CI and by `tests/test_panel_js.py`.
+
+The same step embeds the pinned foundation's `python/mesh.py` (the plugin mesh, shared with the other plugins) as
+`MESH_PY`. The plugin runs that text as a private module (`_mesh_module`), never as code pasted into its own
+namespace, joins the mesh as `organizer` when its tab loads (or the Script runs) and leaves when the tab unloads.
+A foundation bump without a rebuild fails `npm run check:embedded` and `tests/test_panel_js.py`. Python users who
 only run or release the plugin need no Node: the built page is committed inside `shape_arrange.py`.
 
 ## Test
