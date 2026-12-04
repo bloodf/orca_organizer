@@ -854,7 +854,7 @@ def test_settings_are_read_once_storage_is_known():
             return str(tmp)
 
         session = sa._Session(storage)
-        assert session.prefs() == {}
+        assert session.prefs() is None  # not known yet: nothing sent, nothing cached
         known.append(True)
         assert session.prefs() == {"spacing": 2, "rotation": "keep"}
 
@@ -1623,6 +1623,162 @@ def test_the_tab_icon_is_never_seen_half_written():
         assert icon.read_bytes() == sa.ICON_PNG and [p.name for p in icon.parent.glob("*.tmp")] == []
 
 
+
+# ---------------------------------------------------------------- outside review, 2026-12
+
+def test_a_result_finished_before_the_saving_post_is_not_overwritten():
+    """The page's poll can finish the job on the UI thread between the worker marking it ready and posting
+    "saving": the saved result must stay what the job says."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        real_init, polled = sa._Job.__init__, []
+
+        class RacingLock:  # the worker's lock; once it lets go of a ready job, the UI thread's poll runs first
+            def __init__(self, job):
+                self.job, self.inner = job, threading.Lock()
+
+            def __enter__(self):
+                return self.inner.__enter__()
+
+            def __exit__(self, *exc):
+                self.inner.__exit__(*exc)
+                if self.job.state == "ready" and not polled and threading.current_thread() is self.job.thread:
+                    polled.append(True)
+                    page.on_message({"action": "poll"})
+
+        def init(self, *a, **kw):
+            real_init(self, *a, **kw)
+            self.lock = RacingLock(self)
+        sa._Job.__init__ = init
+        try:
+            page.on_message({"action": "arrange", "spacing": 1})
+            job = sa._session.job
+            join(job)
+        finally:
+            sa._Job.__init__ = real_init
+        assert polled
+        assert job.state == "done", job.state
+        assert job.snapshot()["msg"]["code"] == "done" and job.snapshot()["path"], job.snapshot()
+
+
+def test_a_worker_that_cannot_start_leaves_no_stuck_job():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        real = threading.Thread.start
+
+        def denied(self):
+            raise PermissionError("threads are not allowed")
+        threading.Thread.start = denied
+        try:
+            page.on_message({"action": "arrange", "spacing": 1})
+        finally:
+            threading.Thread.start = real
+        last = log["page_posts"][-1][0]
+        assert last["error"] and not last["busy"] and "threads are not allowed" in last["text"], last
+        assert sa._session.job is None or not sa._session.job.active
+        assert list((tmp / "storage" / "jobs").iterdir()) == [], "the snapshot and its running marker are left"
+        page.on_message({"action": "arrange", "spacing": 1})  # the next click runs
+        job = sa._session.job
+        drive_page(page, log, lambda: job.state == "done", ui)
+
+
+def test_settings_are_not_sent_until_they_are_known():
+    """A sync before storage is known, or while settings.json cannot be read, sends no settings (the page takes
+    the first ones it gets) and caches nothing, so the saved ones arrive on a later sync."""
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, sa.PREFS_FILE).write_text('{"spacing": 3, "rotation": "keep"}', encoding="utf-8")
+        known = []
+
+        def storage():
+            if not known:
+                raise RuntimeError("the plugin's storage folder is not known yet")
+            return d
+        session = sa._Session(storage)
+        assert session.prefs() is None
+        known.append(True)
+        real = Path.read_text
+
+        def busy(self, *a, **kw):
+            if self.name == sa.PREFS_FILE:
+                raise PermissionError("being replaced by another process")
+            return real(self, *a, **kw)
+        Path.read_text = busy
+        try:
+            assert session.prefs() is None
+        finally:
+            Path.read_text = real
+        assert session.prefs() == {"spacing": 3, "rotation": "keep"}
+
+
+def test_two_windows_saving_settings_at_once_lose_nothing():
+    """Window A (Arrange) reads settings.json; window B (Fill) saves a new copy limit before A writes. A must not
+    write its stale read back: the read, merge and replace are one locked step across processes."""
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, sa.PREFS_FILE)
+        path.write_text('{"spacing": 2, "rotation": "auto", "copies": 10}', encoding="utf-8")
+        a, b = sa._Session(lambda: d), sa._Session(lambda: d)
+        read_once, go_on = threading.Event(), threading.Event()
+        real = sa._Session._read_prefs
+
+        def slow_read(folder):
+            found = real(folder)
+            if threading.current_thread().name == "window-a" and not read_once.is_set():
+                read_once.set()
+                assert go_on.wait(DEADLINE)
+            return found
+        sa._Session._read_prefs = staticmethod(slow_read)
+        try:
+            win_a = threading.Thread(name="window-a", target=a._remember,
+                                     args=("arrange", {"rotation": "auto"}, sa.Params(spacing=5)))
+            win_a.start()
+            assert read_once.wait(DEADLINE)
+            win_b = threading.Thread(name="window-b", target=b._remember,
+                                     args=("fill", {"rotation": "auto", "copies": 99}, sa.Params(spacing=2, copies=99, fill=True)))
+            win_b.start()
+            win_b.join(0.5)  # with a lock B waits for A; without one it has written by now
+            go_on.set()
+            win_a.join(DEADLINE)
+            win_b.join(DEADLINE)
+        finally:
+            sa._Session._read_prefs = staticmethod(real)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        assert saved["copies"] == 99, saved
+        assert [p.name for p in Path(d).iterdir() if p.suffix == ".tmp"] == []
+
+
+
+def test_settings_held_by_a_stuck_window_are_left_alone():
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, sa.PREFS_FILE)
+        path.write_text('{"spacing": 4, "copies": 7}', encoding="utf-8")
+        session = sa._Session(lambda: d)
+        real_wait = sa.LOCK_WAIT
+        sa.LOCK_WAIT = 0.1
+        try:
+            with sa._file_lock(Path(d, sa.PREFS_FILE + ".lock")):  # another window holds it and does not let go
+                start = time.monotonic()
+                session._remember("arrange", {"rotation": "keep"}, sa.Params(spacing=1))
+                assert time.monotonic() - start < 2, "the UI thread waited too long"
+        finally:
+            sa.LOCK_WAIT = real_wait
+        assert json.loads(path.read_text(encoding="utf-8")) == {"spacing": 4, "copies": 7}
+        session._remember("arrange", {"rotation": "keep"}, sa.Params(spacing=1))  # free again: saved
+        assert json.loads(path.read_text(encoding="utf-8")) == {"spacing": 1, "rotation": "keep", "copies": 7}
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1681,4 +1837,9 @@ if __name__ == "__main__":
     test_settings_that_cannot_be_read_right_now_are_not_overwritten()
     test_pruning_never_removes_a_job_another_window_is_running()
     test_the_tab_icon_is_never_seen_half_written()
+    test_a_result_finished_before_the_saving_post_is_not_overwritten()
+    test_a_worker_that_cannot_start_leaves_no_stuck_job()
+    test_settings_are_not_sent_until_they_are_known()
+    test_two_windows_saving_settings_at_once_lose_nothing()
+    test_settings_held_by_a_stuck_window_are_left_alone()
     print("ok")

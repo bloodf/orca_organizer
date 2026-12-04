@@ -219,6 +219,10 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.stale = m.stale || '';
       state.staleRef = m.stale_ref || null;
     }
+    // Arrange or Fill was just pressed: a sync about the same (or no) job, with nothing running, answers a poll sent
+    // before it (the reply to the request is its start, a start_failed or, with a run already going, a busy sync).
+    // It must not end "Starting…" or drop a Cancel pressed meanwhile.
+    if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && state.status?.kind === 'starting') return;
     if (m.sync || m.start) {
       // Cancel pressed before the plugin named the new job: send it now that the id is known.
       const cancelNew = !!m.start && state.cancelling && state.status?.kind === 'starting';
