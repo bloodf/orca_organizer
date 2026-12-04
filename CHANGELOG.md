@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 (2026-12-04)
+
+- Organizer joins the plugin mesh of the shared Orca UI foundation 5.20.0, so companion plugins (Spooler, U1 Control, Kobra Control and the others) can see that it is installed and running. Nothing in the panel changes, and nothing is shared but its name, version and tab.
+
 ## 0.17.15 (2026-12-04)
 
 - A run that failed or was cancelled no longer shows, for a moment, its last progress or "cancelling…" line as if it had finished.
