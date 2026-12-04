@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2 (2026-12-04)
+
+- Plugin mesh of the shared Orca UI foundation 5.21.3: a companion plugin that closed or stopped answering is no longer reported as running in another OrcaSlicer window. Nothing in the panel changes.
+
 ## 0.18.1 (2026-12-04)
 
 - The plugin mesh (shared Orca UI foundation 5.21.2) no longer reads OrcaSlicer's install records or lists its plugins folder, which OrcaSlicer does not allow plugins to read. Before, this could log a blocked file access or ask for permission. Nothing in the panel changes.
