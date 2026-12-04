@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.13 (2026-12-04)
+
+- A finished result no longer turns back into "saving the arranged copy…" when the panel asked for it at the very moment the arrangement ended.
+- If OrcaSlicer does not let the plugin start its worker, the panel says why and the next click runs. Before, the run looked busy for good.
+- The panel opens with the remembered settings also when OrcaSlicer was slow to tell the plugin its storage folder.
+- Two OrcaSlicer windows saving their settings at the same moment no longer undo each other.
+- Cancel pressed right after Arrange or Fill is no longer lost when an earlier answer from the plugin arrives first.
+
 ## 0.17.12 (2026-12-04)
 
 - The panel uses the shared Orca UI foundation 5.19.5 (was 5.18.1): Vue 3.5.47 and the newer icon set. Nothing else in the panel changes.
