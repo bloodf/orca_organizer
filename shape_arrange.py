@@ -4009,13 +4009,16 @@ class _Job:
 
     def _end(self, state: str, text: str, msg: dict | None = None):
         """Final state. The caller must not hold the lock."""
-        with self.lock:
+        with self.lock:  # state, text and message change together: a poll must never mix the old and the new
             self.state, self.error = state, state == "failed"
+            self.text, self.msg = text, {**self._ref(), **msg} if msg else None
+            final = self.msg
         if state == "cancelled":
             self._drop_snapshot()
         else:  # failed: the snapshot stays for diagnosis, as an old job any window may prune
             (self.src.parent / RUNNING_FILE).unlink(missing_ok=True)
-        self.post(text, msg, done=True)
+        self.session.post(job=self.id, text=text, msg=final, busy=False, error=state == "failed",
+                          lang=self.session.lang, done=True)
 
     def _drop_snapshot(self):
         self.src.unlink(missing_ok=True)
