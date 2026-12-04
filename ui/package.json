@@ -15,7 +15,7 @@
     "@orca-plugins/ui-foundation": "github:bloodf/orca-ui-foundation#v5.18.1",
     "@primeuix/themes": "3.1.1",
     "primevue": "5.0.6",
-    "vue": "3.5.46"
+    "vue": "3.5.47"
   },
   "devDependencies": {
     "@typescript/typescript6": "6.0.2",
