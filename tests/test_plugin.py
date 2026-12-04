@@ -8,6 +8,7 @@ Every wait has a deadline, so a broken finish fails the test instead of hanging 
 """
 
 import hashlib
+import json
 import math
 import os
 import shutil
@@ -1529,6 +1530,99 @@ def test_page_copies_sent_as_a_whole_float_are_accepted():
         join(job)
 
 
+
+# ---------------------------------------------------------------- two OrcaSlicer windows or processes, one storage folder
+
+def test_a_second_window_does_not_undo_the_first_windows_settings():
+    """Each window keeps its own session; settings.json is shared. A run in one must not write back the other's
+    stale copy of the file."""
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        a, b = sa._Session(lambda: d), sa._Session(lambda: d)
+        assert a.prefs() == {} and b.prefs() == {}  # both windows opened before any run
+        b._remember("fill", {"rotation": "keep", "copies": 5}, sa.Params(spacing=3, copies=5, fill=True))
+        a._remember("arrange", {"rotation": "auto"}, sa.Params(spacing=1))
+        saved = json.loads(Path(d, sa.PREFS_FILE).read_text(encoding="utf-8"))
+        assert saved == {"spacing": 1, "rotation": "auto", "copies": 5}, saved  # arrange keeps the limit B set
+        assert a.prefs() == saved
+
+
+def test_settings_that_cannot_be_read_right_now_are_not_overwritten():
+    """Another window replacing settings.json can make a read fail for a moment (Windows: sharing violation)."""
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, sa.PREFS_FILE)
+        path.write_text('{"spacing": 4, "rotation": "right", "copies": 7}', encoding="utf-8")
+        session = sa._Session(lambda: d)
+        real = Path.read_text
+
+        def busy(self, *a, **kw):
+            if self.name == sa.PREFS_FILE:
+                raise PermissionError("being replaced by another process")
+            return real(self, *a, **kw)
+        Path.read_text = busy
+        try:
+            session._remember("arrange", {"rotation": "auto"}, sa.Params(spacing=1))
+        finally:
+            Path.read_text = real
+        assert json.loads(path.read_text(encoding="utf-8")) == {"spacing": 4, "rotation": "right", "copies": 7}
+        session._remember("arrange", {"rotation": "auto"}, sa.Params(spacing=1))  # readable again: saved
+        assert json.loads(path.read_text(encoding="utf-8")) == {"spacing": 1, "rotation": "auto", "copies": 7}
+
+
+def test_pruning_never_removes_a_job_another_window_is_running():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        started, release = gate(sa)
+        page = page_of(sa, log)
+        page.get_ui()
+        page.on_message({"action": "arrange", "spacing": 1})
+        job = sa._session.job
+        assert started.wait(DEADLINE)
+        jobs = tmp / "storage" / "jobs"
+        now = time.time()
+        os.utime(job.src.parent, (now - 120, now - 120))
+        for i in range(sa.JOBS_KEEP + 2):  # failed runs of the other window, all newer
+            (jobs / f"other{i:02d}").mkdir()
+        other = sa._Session(lambda: str(tmp / "storage"))  # the second window, with no job of its own
+        other._prune_jobs(jobs)
+        assert job.src.is_file(), "the other window deleted a running job's project snapshot"
+        assert len([p for p in jobs.iterdir() if p.name.startswith("other")]) == sa.JOBS_KEEP - 1
+        release.set()
+        drive_page(page, log, lambda: job.state == "done", ui)
+        assert not job.src.parent.exists(), "a finished job leaves no folder behind"
+
+
+def test_the_tab_icon_is_never_seen_half_written():
+    """Two windows start together: one writes the icon while the other's host reads it."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        icon = tmp / "storage" / sa.ICON_FILE
+        icon.unlink(missing_ok=True)
+        seen = []
+        real = Path.write_bytes
+
+        def slow(self, data):
+            n = real(self, data[: len(data) // 2])  # half way through the write, the other window reads
+            seen.append(icon.read_bytes() if icon.exists() else None)
+            return n + (real(self, data) - len(data) // 2)
+        Path.write_bytes = slow
+        log["in_callback"] = True
+        try:
+            assert sa._icon_path() == str(icon)
+        finally:
+            Path.write_bytes = real
+            log["in_callback"] = False
+        assert seen and all(b in (None, sa.ICON_PNG) for b in seen), "the icon was readable half written"
+        assert icon.read_bytes() == sa.ICON_PNG and [p.name for p in icon.parent.glob("*.tmp")] == []
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1583,4 +1677,8 @@ if __name__ == "__main__":
     test_rearranging_the_opened_copy_keeps_one_suffix_in_its_name()
     test_a_requirements_check_that_cannot_start_says_why_and_can_be_retried()
     test_page_copies_sent_as_a_whole_float_are_accepted()
+    test_a_second_window_does_not_undo_the_first_windows_settings()
+    test_settings_that_cannot_be_read_right_now_are_not_overwritten()
+    test_pruning_never_removes_a_job_another_window_is_running()
+    test_the_tab_icon_is_never_seen_half_written()
     print("ok")
