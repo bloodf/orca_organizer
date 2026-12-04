@@ -1253,6 +1253,208 @@ def test_package_names_what_is_missing():
             raise AssertionError("Package opened without Pillow")
 
 
+# ---------------------------------------------------------------- host edges: launcher, host API gaps, file system errors
+
+def test_launcher_finds_orcaslicer_on_each_platform():
+    import subprocess
+
+    real_sys, real_popen, real_env = t.sa.sys, subprocess.Popen, os.environ.get("APPIMAGE")
+    launched = []
+    subprocess.Popen = lambda cmd: launched.append(cmd)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            out = tmp / "a b.3mf"
+            app = tmp / "OrcaSlicer.app"
+            (app / "Contents" / "Resources").mkdir(parents=True)
+            t.sa.sys = types.SimpleNamespace(platform="darwin", prefix=str(app / "Contents" / "Resources"), executable="")
+            assert t.sa._open_in_orca(out) and launched[-1] == ["open", "-a", str(app.resolve()), str(out)]
+            t.sa.sys = types.SimpleNamespace(platform="darwin", prefix=str(tmp), executable="")
+            assert t.sa._open_in_orca(out) and launched[-1] == ["open", "-a", "OrcaSlicer", str(out)]  # not inside a bundle
+            os.environ["APPIMAGE"] = "/opt/Orca.AppImage"
+            t.sa.sys = types.SimpleNamespace(platform="linux", prefix=str(tmp), executable="")
+            assert t.sa._open_in_orca(out) and launched[-1] == ["/opt/Orca.AppImage", str(out)]
+            py = tmp / "python" / "python.exe"
+            py.parent.mkdir()
+            py.write_bytes(b"")
+            t.sa.sys = types.SimpleNamespace(platform="win32", prefix=str(py.parent), executable=str(py))
+            assert t.sa._open_in_orca(out) is False and len(launched) == 3  # python.exe is not OrcaSlicer: nothing launched
+            (tmp / "orca-slicer.exe").write_bytes(b"")
+            assert t.sa._open_in_orca(out) and launched[-1] == [str(tmp / "orca-slicer.exe"), str(out)]
+    finally:
+        t.sa.sys, subprocess.Popen = real_sys, real_popen
+        if real_env is None:
+            os.environ.pop("APPIMAGE", None)
+        else:
+            os.environ["APPIMAGE"] = real_env
+
+
+def test_host_without_plate_index_dirty_flag_or_object_count():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        host = sa.orca.host
+        host.model = lambda: types.SimpleNamespace()  # no current_plate_index, no objects
+        assert sa._current_plate() == 1
+        info = sa._context_info()
+        assert info["objects"] is None and info["plate"] == 1 and sa._context() == "My Project · plate 1 selected"
+
+        class Plater:
+            project_path = ""
+
+            def is_project_dirty(self):
+                raise RuntimeError("not in this host")
+        host.plater = Plater
+        assert sa._project_dirty() is False  # cannot say: not dirty
+        assert sa._context_info()["name"] is None and sa._context().startswith("Untitled project")
+
+
+def test_a_failing_page_is_logged_once_and_the_others_still_get_posts():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+
+        class Broken:
+            calls = 0
+
+            def is_open(self):
+                return True
+
+            def post(self, msg):
+                Broken.calls += 1
+                raise RuntimeError("page gone")
+        broken = Broken()
+        sa._session.attach(broken)
+        sa._session.attach(broken)  # attached once
+        before = len(log["posts"])
+        sa._session.post(text="a")
+        sa._session.post(text="b")
+        assert Broken.calls == 2 and sa._session._warned == {id(broken)}
+        assert [m["text"] for m in log["posts"][before:]] == ["a", "b"]
+        sa._session.detach(broken)
+        sa._session.detach(broken)  # detaching twice is harmless
+
+
+def test_unexpected_start_error_is_logged_and_explained():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+
+        def boom(_):
+            raise RuntimeError("disk on fire")
+        sa._session.start = lambda action, data: boom(data)
+        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        last = log["posts"][-1]
+        assert last["msg"]["cause"] == {"code": "unexpected"} and last["error"] and "disk on fire" in last["text"]
+        sa._panel.on_message("not a dict")  # ignored, no post
+        assert log["posts"][-1] is last
+
+
+def test_failed_export_leaves_no_job_folder():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+
+        class Plater:
+            project_path = str(tmp / "P.3mf")
+
+            def export_3mf_copy(self, path):
+                Path(path).write_bytes(b"partial")
+                raise OSError("export refused")
+        sa.orca.host.plater = Plater
+        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        assert "export refused" in log["posts"][-1]["text"] and sa._session.job is None
+        assert list((tmp / "storage" / "jobs").iterdir()) == []
+
+
+def test_job_folders_that_cannot_be_removed_do_not_stop_the_run():
+    import shutil as sh
+
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        jobs = tmp / "jobs"
+        for i in range(sa_keep() + 2):
+            (jobs / f"old{i}").mkdir(parents=True)
+        session = t.sa._Session(lambda: str(tmp))
+        real = sh.rmtree
+
+        def refuse(path, *a, **kw):
+            raise PermissionError(f"in use: {path}")
+        sh.rmtree = refuse
+        try:
+            session._prune_jobs(jobs)  # logged, not raised
+        finally:
+            sh.rmtree = real
+        assert len(list(jobs.iterdir())) == sa_keep() + 2
+        session._prune_jobs(tmp / "nowhere")  # no jobs folder yet
+
+
+def sa_keep():
+    return t.sa.JOBS_KEEP
+
+
+def test_storage_and_icon_when_the_host_does_not_answer():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        sa._storage_dir["path"] = None
+        log["in_callback"] = False
+        try:
+            sa._storage_path()
+        except RuntimeError as e:
+            assert "reopen the Organizer" in str(e)
+        else:
+            raise AssertionError("expected RuntimeError")
+        assert sa._icon_path() == ""  # no storage folder: no icon, no error
+        blocker = tmp / "blocker"
+        blocker.write_text("a file where the folder should be")
+        sa.orca.host.plugin.storage = lambda: str(blocker / "storage")
+        assert sa._icon_path() == ""  # cannot be written: no icon, no error
+
+
+def test_script_shows_the_open_panel_instead_of_a_second_one():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        first = sa._panel
+        log["cap"]().execute()
+        assert sa._panel is first and len(log["panels"]) == 1
+        first.close()
+        log["cap"]().execute()
+        assert sa._panel is not first and len(log["panels"]) == 2
+
+
+def test_requirements_check_is_not_started_twice():
+    sa = t.sa
+    started = []
+    real = sa.threading.Thread
+    sa.threading.Thread = lambda **kw: types.SimpleNamespace(start=lambda: started.append(kw))
+    try:
+        saved, sa._DEPS = sa._DEPS, None
+        sa._warm_deps()
+        sa._warm_deps()  # a check already runs
+        assert len(started) == 1 and sa._checking.is_set()
+        sa._checking.clear()
+        sa._DEPS = {"numpy": "2", "pillow": "11"}
+        sa._warm_deps(refresh=True)  # nothing missing: nothing to retry
+        assert len(started) == 1
+    finally:
+        sa.threading.Thread, sa._DEPS = real, saved
+        sa._checking.clear()
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1295,4 +1497,13 @@ if __name__ == "__main__":
     test_check_again_runs_off_the_ui_thread_and_sees_new_installs()
     test_start_does_not_wait_for_the_first_check()
     test_package_names_what_is_missing()
+    test_launcher_finds_orcaslicer_on_each_platform()
+    test_host_without_plate_index_dirty_flag_or_object_count()
+    test_a_failing_page_is_logged_once_and_the_others_still_get_posts()
+    test_unexpected_start_error_is_logged_and_explained()
+    test_failed_export_leaves_no_job_folder()
+    test_job_folders_that_cannot_be_removed_do_not_stop_the_run()
+    test_storage_and_icon_when_the_host_does_not_answer()
+    test_script_shows_the_open_panel_instead_of_a_second_one()
+    test_requirements_check_is_not_started_twice()
     print("ok")
