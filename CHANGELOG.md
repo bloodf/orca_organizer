@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1 (2026-12-04)
+
+- The plugin mesh (shared Orca UI foundation 5.21.2) no longer reads OrcaSlicer's install records or lists its plugins folder, which OrcaSlicer does not allow plugins to read. Before, this could log a blocked file access or ask for permission. Nothing in the panel changes.
+
 ## 0.18.0 (2026-12-04)
 
 - Organizer joins the plugin mesh of the shared Orca UI foundation 5.20.0, so companion plugins (Spooler, U1 Control, Kobra Control and the others) can see that it is installed and running. Nothing in the panel changes, and nothing is shared but its name, version and tab.
