@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.15 (2026-12-04)
+
+- A run that failed or was cancelled no longer shows, for a moment, its last progress or "cancelling…" line as if it had finished.
+
 ## 0.17.14 (2026-12-04)
 
 - The panel is built with the shared Orca UI foundation 5.19.7. Nothing in the panel changes.
