@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.14 (2026-12-04)
+
+- The panel is built with the shared Orca UI foundation 5.19.7. Nothing in the panel changes.
+
 ## 0.17.13 (2026-12-04)
 
 - A finished result no longer turns back into "saving the arranged copy…" when the panel asked for it at the very moment the arrangement ended.
