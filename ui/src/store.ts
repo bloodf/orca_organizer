@@ -154,8 +154,9 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     const src = state.status;
     const m = src?.kind === 'job' && src.msg?.code === 'done' && src.msg.plate != null ? src.msg : null;
     const file = (state.path ?? '').split(/[\\/]/).pop() ?? '';
-    // The plugin stamps the copy's name: <project>-arranged-YYYYMMDD-HHMMSS-<id>.3mf
-    const at = /-arranged-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-/.exec(file)?.slice(1).map(Number);
+    // The plugin stamps the copy's name: <project>-arranged-YYYYMMDD-HHMMSS-<id>.3mf. The last stamp is this copy's:
+    // a project opened from an earlier copy already carries one in its name.
+    const at = /-arranged-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-[^-]*$/.exec(file)?.slice(1).map(Number);
     const time = at ? new Intl.DateTimeFormat(localeOf(lang.value), { hour: 'numeric', minute: '2-digit' }).format(new Date(at[0], at[1] - 1, at[2], at[3], at[4])) : '';
     return {
       file,
