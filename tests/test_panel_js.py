@@ -131,6 +131,17 @@ def test_shipped_file_carries_the_bundled_licence_notices():
         assert "\n".join(("# " + l) if l else "#" for l in text.splitlines()) in block, name
 
 
+def test_embedded_mesh_is_the_pinned_foundation_copy():
+    """python/mesh.py of the pinned ui-foundation, byte for byte (ui/scripts/embed.mjs writes it; CI's check:embedded
+    and this test fail when the pin moved without a rebuild)."""
+    src = UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "python" / "mesh.py"
+    assert src.is_file(), "run `npm ci` in ui/ first"
+    text = src.read_text(encoding="utf-8")
+    assert sa.MESH_PY == text and hashlib.sha256(text.encode("utf-8")).hexdigest() == sa.MESH_PY_SHA256
+    pkg = json.loads((UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "package.json").read_text(encoding="utf-8"))
+    assert sa.MESH_FOUNDATION == pkg["version"]
+
+
 def test_vue_component_tests_pass():
     assert (UI / "node_modules").is_dir(), "run `npm ci` in ui/ first"
     r = subprocess.run([tool("npm"), "test", "--silent"], cwd=UI, capture_output=True, text=True, timeout=300)
@@ -148,5 +159,6 @@ if __name__ == "__main__":
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
     test_shipped_file_carries_the_bundled_licence_notices()
+    test_embedded_mesh_is_the_pinned_foundation_copy()
     test_vue_component_tests_pass()
     print("ok")

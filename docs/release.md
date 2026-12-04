@@ -1,7 +1,8 @@
 # Releasing
 
-1. Bump `version` in the metadata block of `shape_arrange.py` and add a
-   section for it to `CHANGELOG.md`. Commit and push.
+1. Bump `version` in the metadata block of `shape_arrange.py`, and `VERSION` next to
+   `MAX_COPIES` to the same value (a test keeps them equal), and add a section for it to
+   `CHANGELOG.md`. Commit and push.
 2. Publish a GitHub release whose tag matches the version:
    `gh release create v0.9.0 --title "Shape-Aware Arrange v0.9.0" --notes ""`
    (or **Draft a new release** in the GitHub UI).

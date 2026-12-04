@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -1823,6 +1824,84 @@ def test_a_poll_never_sees_a_finished_job_with_its_running_text():
         assert snap["msg"]["code"] == "failed" and "geometry exploded" in snap["text"], snap
 
 
+
+# ---------------------------------------------------------------- the plugin mesh (ui-foundation python/mesh.py, embedded)
+
+def registry():
+    return sys.modules.get("orca_plugin_mesh")
+
+
+def test_organizer_joins_the_plugin_mesh_and_leaves_with_its_tab():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, *_ = load(tmp, project)
+        entry = registry().entries["organizer"]
+        assert entry["name"] == "Organizer" and entry["version"] == sa.VERSION, entry
+        assert entry["foundation"] == sa.MESH_FOUNDATION and entry["page"] == {"kind": "tab", "label": "Organizer"}
+        assert entry["state"] == "ready" and entry["caps"] == {} and entry["printers"] == []
+        assert "organizer_mesh" not in sys.modules, "the embedded module stays private to this plugin"
+        assert any(th.name == "organizer-mesh" for th in threading.enumerate()), "no beat thread"
+        page = page_of(sa, log)
+        page.get_ui()
+        page.on_unload()
+        assert "organizer" not in registry().entries, "still listed after the tab unloaded"
+        page.on_load()  # the tab loads again: back on the mesh
+        assert registry().entries["organizer"]["session"] != entry["session"]
+        page.on_unload()
+
+
+def test_a_mesh_beat_that_cannot_start_is_replaced_by_the_page_polls():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        real = threading.Thread.start
+
+        def denied(self):
+            if self.name == "organizer-mesh":
+                raise PermissionError("threads are not allowed")
+            return real(self)
+        threading.Thread.start = denied
+        try:
+            sa, log, *_ = load(tmp, project)
+        finally:
+            threading.Thread.start = real
+        assert "organizer" in registry().entries, "the plugin must still join"
+        page = page_of(sa, log)
+        page.get_ui()
+        registry().entries = {**registry().entries, "organizer": {**registry().entries["organizer"], "ts": 0}}
+        page.on_message({"action": "poll"})
+        assert registry().entries["organizer"]["ts"] > 0, "a page poll did not keep the entry fresh"
+        page.on_unload()
+
+
+def test_a_broken_mesh_never_stops_the_plugin():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        page.on_unload()
+        sa.MESH_PY = "raise ImportError('a future mesh.py this file cannot run')"
+        sa._mesh_state["module"] = None
+        page.on_load()
+        assert "organizer" not in registry().entries
+        page.get_ui()
+        page.on_message({"action": "arrange", "spacing": 1})  # Arrange still runs
+        job = sa._session.job
+        drive_page(page, log, lambda: job.state == "done", ui)
+
+
+def test_the_plugin_version_constant_is_the_metadata_version():
+    sa = t.sa
+    header = re.search(r'^# version = "([^"]+)"', Path(sa.__file__).read_text(encoding="utf-8"), re.M).group(1)
+    assert sa.VERSION == header
+
+
 if __name__ == "__main__":
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
@@ -1887,4 +1966,8 @@ if __name__ == "__main__":
     test_two_windows_saving_settings_at_once_lose_nothing()
     test_settings_held_by_a_stuck_window_are_left_alone()
     test_a_poll_never_sees_a_finished_job_with_its_running_text()
+    test_organizer_joins_the_plugin_mesh_and_leaves_with_its_tab()
+    test_a_mesh_beat_that_cannot_start_is_replaced_by_the_page_polls()
+    test_a_broken_mesh_never_stops_the_plugin()
+    test_the_plugin_version_constant_is_the_metadata_version()
     print("ok")
