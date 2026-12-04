@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.12 (2026-12-04)
+
+- The panel uses the shared Orca UI foundation 5.19.5 (was 5.18.1): Vue 3.5.47 and the newer icon set. Nothing else in the panel changes.
+- The panel's dependencies install with npm 12, which refuses git dependencies unless allowed (`ui/.npmrc`).
+
 ## 0.17.11 (2026-12-04)
 
 - Two OrcaSlicer windows open at once no longer undo each other's remembered settings (spacing, rotation, copy limit). A settings file that cannot be read for a moment is no longer overwritten.
