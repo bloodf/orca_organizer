@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.10 (2026-12-04)
+
+- Arranging the copy the plugin opened no longer adds another "-arranged-…" to the new copy's name each time; the old stamp is replaced, so names stay short.
+- If the check for numpy and Pillow cannot start, Requirements shows why and Check again tries again. Before, it showed nothing and Check again did nothing.
+- Fill accepts a copy limit that reaches the plugin as a whole decimal number (10.0).
+- A project whose settings hold a value that is not a number gets an explained error instead of "Something unexpected went wrong".
+
 ## 0.17.9 (2026-12-04)
 
 - The saved copy shows the time of this run when the project you arranged is itself an earlier arranged copy. It showed the earlier run's time.
