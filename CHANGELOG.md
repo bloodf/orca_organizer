@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3 (2026-12-05)
+
+- The panel is built with Vue 3.5.47, a bug-fix release. Nothing in the panel changes.
+
 ## 0.18.2 (2026-12-04)
 
 - Plugin mesh of the shared Orca UI foundation 5.21.3: a companion plugin that closed or stopped answering is no longer reported as running in another OrcaSlicer window. Nothing in the panel changes.
