@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.4 (2026-12-05)
+
+- Shared Orca UI foundation 5.22.1, which fixes a bug in the colour matching of 5.22.0 that made OrcaSlicer show a prompt. Nothing in the panel changes and there is nothing to set.
+
 ## 0.18.3 (2026-12-05)
 
 - The panel is built with Vue 3.5.47, a bug-fix release. Nothing in the panel changes.
