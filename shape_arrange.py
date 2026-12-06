@@ -29,16 +29,29 @@ import importlib
 import json
 import math
 import numbers
+import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
+import traceback
 import types
 import uuid
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+try:  # file locking: msvcrt on Windows, fcntl elsewhere
+    import msvcrt
+except ImportError:
+    msvcrt = None
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 np = Image = ImageDraw = None  # numpy and Pillow, bound by _deps(); OrcaSlicer pip-installs them with the plugin
 _DEPS = None  # what _load_deps() found; None until first needed. Never loaded at import or while the plugin registers
@@ -4299,8 +4312,6 @@ def _project_dirty() -> bool:
 
 def _open_in_orca(path: Path) -> bool:
     """Ask the running OrcaSlicer to open `path`. Returns False if no launcher was found."""
-    import os
-    import subprocess
 
     if sys.platform == "darwin":
         app = next((p for p in Path(sys.prefix).resolve().parents if p.suffix == ".app"), None)
@@ -4552,7 +4563,6 @@ class _Job:
             pass
 
     def work(self):
-        import traceback
 
         try:
             pkg, new, report = plan_3mf(self.src, self.p, progress=self.progress)
@@ -4596,7 +4606,6 @@ class _Job:
 
     def finish(self, open_now: bool):
         """Write the result once (later calls do nothing) and, if asked, open it."""
-        import traceback
 
         with self.lock:
             if self.state != "ready":
@@ -4624,7 +4633,6 @@ class _Job:
     def _launch(self) -> tuple[str, dict]:
         """Ask the host to open the saved copy. Returns the English text and the structured outcome.
         The wording stays neutral: what Orca does with its current project and windows is not known."""
-        import traceback
 
         try:
             opened = _open_in_orca(self.dst)
@@ -4709,17 +4717,14 @@ LOCK_WAIT = 2.0  # s: longest wait for another window's settings lock; then this
 def _file_lock(path: Path, wait: float | None = None):
     """Exclusive lock on the sidecar file `path`, across processes (flock; msvcrt on Windows). Opened by path with
     os.open: OrcaSlicer's audit hook sees the path. Raises TimeoutError after `wait` seconds."""
-    import os
 
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
         if os.name == "nt":
-            import msvcrt
 
             lock = lambda: msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
             unlock = lambda: (os.lseek(fd, 0, 0), msvcrt.locking(fd, msvcrt.LK_UNLCK, 1))
         else:
-            import fcntl
 
             lock = lambda: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             unlock = lambda: fcntl.flock(fd, fcntl.LOCK_UN)
@@ -4768,13 +4773,11 @@ class _Session:
                 sink.post(msg)
             except Exception:  # a failing page must not stop the job; say so once in the Orca log
                 if id(sink) not in self._warned:
-                    import traceback
 
                     self._warned.add(id(sink))
                     traceback.print_exc()
 
     def on_message(self, data):
-        import traceback
 
         try:
             self._dispatch(data if isinstance(data, dict) else {})
@@ -4852,7 +4855,6 @@ class _Session:
         except FileNotFoundError:
             raw = {}
         except Exception as e:  # unreadable or not JSON
-            import traceback
 
             traceback.print_exc()
             if isinstance(e, OSError):
@@ -4897,7 +4899,6 @@ class _Session:
                 tmp.write_text(json.dumps(prefs), encoding="utf-8")
                 tmp.replace(path)
         except Exception:
-            import traceback
 
             traceback.print_exc()
             if tmp is not None:
@@ -4920,8 +4921,6 @@ class _Session:
         """Remove old job folders (snapshots kept for diagnosis): beyond the newest JOBS_KEEP - 1, or older
         than JOBS_MAX_AGE. The running job's folder is never touched. A folder that cannot be removed is
         logged and left; it must not stop the run."""
-        import shutil
-        import traceback
 
         active = self.job.src.parent if self.job is not None and self.job.active else None
         try:
@@ -5120,7 +5119,6 @@ def _mesh_join():
         m.join(page={"kind": "tab", "label": PAGE_NAME})
         _mesh_state["mesh"] = m
     except Exception:
-        import traceback
 
         traceback.print_exc()
         return
@@ -5145,7 +5143,6 @@ def _mesh_leave():
         try:
             m.leave()
         except Exception:
-            import traceback
 
             traceback.print_exc()
 
@@ -5279,7 +5276,6 @@ if orca is not None:
                 try:
                     orca.register_capability(OrganizerPage)
                 except Exception:  # a host whose Pages type is unusable keeps the Script working
-                    import traceback
 
                     traceback.print_exc()
 
