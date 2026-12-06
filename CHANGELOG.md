@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.5 (2026-12-06)
+
+- The plugin loads the Python modules it needs when it starts instead of the first time you use a feature, so OrcaSlicer cannot ask for a permission it cannot name. A new test checks this. Shared Orca UI foundation 5.22.3. Nothing in the panel changes and there is nothing to set.
+
 ## 0.18.4 (2026-12-05)
 
 - Shared Orca UI foundation 5.22.1, which fixes a bug in the colour matching of 5.22.0 that made OrcaSlicer show a prompt. Nothing in the panel changes and there is nothing to set.

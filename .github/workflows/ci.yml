@@ -22,6 +22,8 @@ jobs:
           npm ci --ignore-scripts
           npm run typecheck
           npm run check:embedded
+      - name: Imports at load
+        run: python3 tests/test_imports.py
       - name: Arrangement tests
         run: uv run --python 3.12 --with numpy --with pillow python tests/test_shape_arrange.py
       - name: Packing geometry tests (exact polygons)
