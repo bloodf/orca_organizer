@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.7 (2026-12-07)
+
+- Shared Orca UI foundation 5.22.5. Fix in its plugin mesh: two updates to a plugin's entry at the same moment no longer lose one of them. Nothing else changes in what the plugin does and there is nothing to set.
+
 ## 0.18.6 (2026-12-07)
 
 - Saving the arranged copy no longer freezes OrcaSlicer: the project file is written in the background, so a large project no longer holds up the window, and Cancel still answers while it saves.
