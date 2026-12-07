@@ -84,6 +84,9 @@ onBeforeUnmount(stop);
 }
 :root:lang(zh) { --oui-font: 'OuiCJKPunct', 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .panel { padding: var(--oui-s3); }
+/* One scroll owner per view, the page: the foundation caps Technical details at 180 px and scrolls inside it.
+   Opened, the details grow with the page (the text already wraps, so nothing scrolls sideways either). */
+.panel .oui-details-text { max-height: none; overflow: visible; }
 /* One column: the notices are as wide as the form and the result under them (360 + 16 + 560), never the whole window. */
 .panel > * { min-width: 0; width: 100%; max-width: 936px; }
 @container oui-page (min-width: 1200px) {

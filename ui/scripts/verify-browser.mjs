@@ -147,6 +147,15 @@ try {
     error: async (l) => { await S.idle(l); await deliver({ ...base(l), job: 'j2', error: true, text: 'e', msg: { ...ref, action: 'arrange', code: 'failed', cause: { code: 'plate_empty', plate: 2 }, detail: 'x' } }); },
     errorUnknown: async (l) => { await S.idle(l); await deliver({ ...base(l), job: 'j2', error: true, text: 'e', msg: { ...ref, action: 'fill', code: 'failed', cause: { code: 'unexpected' }, detail: 'zipfile.BadZipFile: File is not a zip file' } }); },
     offline: async (l) => { await S.idle(l); await delay(14500); },
+    // A missing requirement with its import error opened: a long traceback makes the page longer, not a box that scrolls.
+    reqDetail: async (l) => {
+      const trace = Array.from({ length: 40 }, (_, i) => `  File "/example/site-packages/numpy/core/__init__.py", line ${i + 1}, in <module>`).join('\n');
+      await deliver({ ...base(l), ctx: ctx(), requirements: [
+        { id: 'numpy', name: 'numpy', status: 'missing', version: null, detail: `ModuleNotFoundError: No module named 'numpy'\n${trace}` },
+        { id: 'pillow', name: 'Pillow', status: 'ok', version: '12.0.0', detail: null }] });
+      await evaluate('document.querySelector(".req details summary").click()');
+      await delay(150);
+    },
     // Copy on a result: the clipboard answer (or its refusal, without a permission) is a toast in the shared host, bottom-left.
     toast: async (l) => { await S.done(l); await evaluate('document.querySelector("[data-test=saved-copy]").click()'); await delay(150); },
   };
@@ -155,7 +164,7 @@ try {
   const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL']]; // [page language, what Orca's app_language() says]
   const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 800, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
-  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast'];
+  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast', 'reqDetail'];
   const results = [];
   const reducedMotionWait = 500;
   const shot = async (name) => {
@@ -175,7 +184,7 @@ try {
     await open({ theme, language: langTag === 'en' ? 'en-US' : langTag, ...w }); // `loading` has no host language yet: the browser's shows
     await S[state](state === 'loading' ? undefined : hostLang);
     await delay(reducedMotionWait); // let enter transitions (Message) settle before measuring
-    const expected = { offline: '#offline', error: '#status-error', errorUnknown: '#status-error', validation: '#spacing-error', stale: '#stale',
+    const expected = { offline: '#offline', reqDetail: '.req details[open] .oui-details-text', error: '#status-error', errorUnknown: '#status-error', validation: '#spacing-error', stale: '#stale',
       unreadable: '.context-problem', toast: '.oui-toast .oui-toast-close', running: '#cancel', runningFill: '#cancel', done: '#result', loading: '#context .oui-status[data-state=connecting] ~ [role=progressbar]', empty: '#empty' };
     if (expected[state]) assert(await evaluate(`!!document.querySelector(${JSON.stringify(expected[state])})`), `${state}: ${expected[state]} is not on screen`);
     const m = await evaluate(MEASURE);
@@ -187,6 +196,8 @@ try {
     if (wName === 'dock280' && state === 'idle') assert(m.fold['#go'] <= 360 && m.fold['#fill'] <= 360, `${name}: Arrange/Fill below the fold ${JSON.stringify(m.fold)}`);
     if (wName === 'dock280' && (state === 'running' || state === 'runningFill')) assert(m.fold['#cancel'] <= 360 && m.fold['[role=progressbar]'] <= 360, `${name}: Cancel or the progress bar below the fold ${JSON.stringify(m.fold)}`);
     if (wName === 'dock280' && state === 'done') assert(m.fold['[data-test="saved-open"]'] <= 360 && m.fold['#again'] != null && m.fold['#again'] <= 360, `${name}: Open or New arrangement below the fold ${JSON.stringify(m.fold)}`);
+    // One scroll owner per view: the page. Nothing scrolls inside it.
+    assert.deepEqual(m.nestedScroll, [], `${name}: a second scroll owner`);
     // The safety note (brims, supports, check the plate) is rendered wherever the form is, never folded away.
     if (state === 'idle') assert(m.fold['#foot'] != null, `${name}: the safety note is not rendered`);
     process.stdout.write(`${name} overflow=${m.horizontalOverflow} lowContrast=${m.lowContrast.length} violations=${m.violations.length}\n`);
