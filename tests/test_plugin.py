@@ -187,6 +187,13 @@ def test_arrange_runs_off_ui_thread_and_finishes_on_it():
         t.make_project(project)
         sa, log, pending, opened, ui_thread = load(tmp, project)
         panel = sa._panel
+        real_write, writers = sa.Package.write, []
+
+        def write(self, *a, **kw):
+            writers.append(threading.get_ident())
+            return real_write(self, *a, **kw)
+
+        sa.Package.write = write
 
         panel.on_message({"action": "arrange", "spacing": 1})
         panel.on_message({"action": "arrange", "spacing": 1})  # double click while busy: ignored
@@ -196,6 +203,7 @@ def test_arrange_runs_off_ui_thread_and_finishes_on_it():
         assert final["done"] and final["text"].startswith("Placed 3 objects."), final
         assert any("Placing" in m.get("text", "") for m in log["posts"]), "no progress posted"
         assert log["export_thread"] == ui_thread and len(log["exports"]) == 1
+        assert writers and ui_thread not in writers, "rewriting the 3MF must not block the UI thread"
         assert opened and opened[0][1] == ui_thread, "launch must happen on the UI thread"
         out = opened[0][0]
         assert out.name.startswith("My Project-arranged-") and out.exists()
@@ -260,7 +268,8 @@ def test_closed_panel_keeps_the_job_and_reopening_recovers_the_result():
         first.close()
         release.set()
         join(job)
-        assert job.state == "ready" and not pending and outputs(tmp) == [], "result must wait, not vanish"
+        [saved] = outputs(tmp)  # the worker saves it; only the launch waits for a page
+        assert job.state == "ready" and not pending and not opened, "result must wait, not vanish"
 
         log["cap"]().execute()  # reopen: a new panel joins the same session
         second = sa._panel
@@ -269,6 +278,7 @@ def test_closed_panel_keeps_the_job_and_reopening_recovers_the_result():
         assert first not in sa._session.sinks, "a closed panel is dropped"
         assert job.state == "done" and not opened, "recovery saves but does not launch by itself"
         [out] = outputs(tmp)
+        assert out == saved
         final = log["posts"][-1]
         assert final["job"] == job.id and final["path"] == str(out) and "Finished while" in final["text"], final
 
@@ -403,11 +413,14 @@ def test_write_failure_reports_and_keeps_earlier_results():
         storage.mkdir()
         earlier = storage / "My Project-arranged-earlier.3mf"
         earlier.write_bytes(b"earlier result")
+        started, release = gate(sa)
         panel.on_message({"action": "arrange", "spacing": 1})
         job = sa._session.job
-        join(job)
+        assert started.wait(DEADLINE)
         storage.chmod(0o555)
         try:
+            release.set()
+            join(job)
             pump(pending, panel.done.is_set)
         finally:
             storage.chmod(0o755)
@@ -416,6 +429,95 @@ def test_write_failure_reports_and_keeps_earlier_results():
         assert not opened and earlier.read_bytes() == b"earlier result" and outputs(tmp) == [earlier]
         assert job.src.exists() and project.exists(), "snapshot kept for diagnosis, project untouched"
         assert not list(storage.glob("*.tmp"))
+
+
+def test_cancel_while_saving_answers_and_leaves_no_file():
+    """The write runs on the worker, so Cancel is handled while it saves; the saved copy is then removed."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        real = sa.Package.write
+        writing, release = threading.Event(), threading.Event()
+
+        def held(self, *a, **kw):
+            writing.set()
+            assert release.wait(DEADLINE), "test never released the write"
+            return real(self, *a, **kw)
+
+        sa.Package.write = held
+        panel = sa._panel
+        panel.on_message({"action": "arrange", "spacing": 1})
+        job = sa._session.job
+        assert writing.wait(DEADLINE)
+        panel.on_message({"action": "cancel", "job": job.id})  # the UI thread is free while the worker saves
+        assert job.cancelled.is_set() and "cancelling" in log["posts"][-1]["text"]
+        release.set()
+        join(job)
+        pump(pending, lambda: True)
+        assert job.state == "cancelled" and outputs(tmp) == [] and not opened
+        assert not any(m.get("relay") for m in log["posts"]) and not list((tmp / "storage").glob("*.tmp"))
+
+
+def _locked_snapshots(sa):
+    """Make deleting any snapshot fail, as on Windows while another program holds the file. Returns the restore."""
+    real = sa.Path.unlink
+
+    def unlink(self, *a, **kw):
+        if self.name in ("source.3mf", sa.RUNNING_FILE):
+            raise PermissionError(13, "The process cannot access the file", str(self))
+        return real(self, *a, **kw)
+
+    sa.Path.unlink = unlink
+    return lambda: setattr(sa.Path, "unlink", real)
+
+
+def test_snapshot_cleanup_failure_still_finishes_and_frees_the_session():
+    """A snapshot that cannot be deleted is left behind; the saved result still ends the job, and the next run starts."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        panel = sa._panel
+        restore = _locked_snapshots(sa)
+        try:
+            panel.on_message({"action": "arrange", "spacing": 1})
+            job = sa._session.job
+            pump(pending, panel.done.is_set)
+            final = log["posts"][-1]
+            assert job.state == "done" and not job.active and final["done"] and not final["busy"], final
+            assert not final["error"] and final["path"] == str(job.dst) and job.dst.exists() and opened, final
+            panel.on_message({"action": "arrange", "spacing": 1})
+            second = sa._session.job
+            assert second is not job, "a stuck job kept the next run from starting"
+            pump(pending, lambda: second.state == "done")
+        finally:
+            restore()
+
+
+def test_snapshot_cleanup_failure_still_ends_a_cancelled_job():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        panel = sa._panel
+        started, release = gate(sa)
+        panel.on_message({"action": "arrange", "spacing": 1})
+        job = sa._session.job
+        assert started.wait(DEADLINE)
+        restore = _locked_snapshots(sa)
+        try:
+            panel.on_message({"action": "cancel", "job": job.id})
+            release.set()
+            join(job)
+            final = [m for m in log["posts"] if m.get("job") == job.id][-1]
+            assert job.state == "cancelled" and final["done"] and not final["busy"], final
+            assert outputs(tmp) == [] and not opened
+        finally:
+            restore()
 
 
 def test_open_failure_still_shows_the_saved_path():
@@ -1912,6 +2014,9 @@ if __name__ == "__main__":
     test_cancel_racing_the_end_of_the_calculation_wins_cleanly()
     test_cancel_after_the_result_and_before_finish_writes_nothing()
     test_write_failure_reports_and_keeps_earlier_results()
+    test_cancel_while_saving_answers_and_leaves_no_file()
+    test_snapshot_cleanup_failure_still_finishes_and_frees_the_session()
+    test_snapshot_cleanup_failure_still_ends_a_cancelled_job()
     test_open_failure_still_shows_the_saved_path()
     test_bad_spacing_is_rejected_before_export()
     test_result_text_is_honest_about_estimates_and_limits()

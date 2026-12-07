@@ -118,6 +118,17 @@ def test_embedded_page_is_offline_and_needs_no_unsafe_eval():
     assert "bootstrap" not in html.lower() and "cdn." not in html.lower()
 
 
+def test_expanded_details_grow_with_the_page():
+    """One scroll owner per view: the page. The foundation's Technical details box caps its height and scrolls inside
+    the scrolling page; the panel lifts the cap with a more specific rule, so a long import error makes the page longer."""
+    rules = re.findall(r"([^{}]*\.oui-details-text[^{}]*)\{([^}]*)\}", sa.PANEL_HTML)
+    assert rules, "no Technical details style in the embedded page"
+    capped = [sel for sel, body in rules if re.search(r"max-height:\s*(?!none)", body) or re.search(r"overflow(-y)?:\s*(auto|scroll)", body)]
+    lifted = [sel for sel, body in rules if re.search(r"max-height:\s*none", body) and re.search(r"overflow:\s*visible", body)]
+    assert lifted, f"the details box keeps its own scroll: {capped}"
+    assert any(sel.strip().startswith(".panel ") for sel in lifted), f"the lifting rule must outrank the foundation's: {lifted}"
+
+
 def test_shipped_file_carries_the_bundled_licence_notices():
     # The release uploads this very file; the page in it bundles Manrope (SIL OFL 1.1) and Lucide icons (ISC),
     # whose notices must travel with every copy, and Vue and PrimeVue.
@@ -158,6 +169,7 @@ if __name__ == "__main__":
     test_english_fixtures_are_current()
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
+    test_expanded_details_grow_with_the_page()
     test_shipped_file_carries_the_bundled_licence_notices()
     test_embedded_mesh_is_the_pinned_foundation_copy()
     test_vue_component_tests_pass()

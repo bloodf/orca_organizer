@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.6 (2026-12-07)
+
+- Saving the arranged copy no longer freezes OrcaSlicer: the project file is written in the background, so a large project no longer holds up the window, and Cancel still answers while it saves.
+- If the run's temporary project copy cannot be deleted (on Windows, another program can hold it open), the run still ends and the next Arrange or Fill starts. Before, the panel stayed busy until OrcaSlicer was restarted. The copy is removed later with the other old runs.
+- Opened Technical details under a missing requirement grow with the page instead of scrolling in a small box of their own.
+
 ## 0.18.5 (2026-12-06)
 
 - The plugin loads the Python modules it needs when it starts instead of the first time you use a feature, so OrcaSlicer cannot ask for a permission it cannot name. A new test checks this. Shared Orca UI foundation 5.22.3. Nothing in the panel changes and there is nothing to set.
