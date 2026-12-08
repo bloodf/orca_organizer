@@ -7,7 +7,7 @@
 # type = "script"
 # description = "Arranges a plate using each object's real footprint, not its bounding box or convex hull. Irregular and concave parts interlock to fit more on the plate, or fill the whole plate with copies. Just set the spacing."
 # author = "Heitor Ramon"
-# version = "0.18.7"
+# version = "0.18.9"
 # ///
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Heitor Ramon
@@ -110,7 +110,7 @@ CORE = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
 PROD = "{http://schemas.microsoft.com/3dmanufacturing/production/2015/06}"
 PLATE_GAP = 0.2  # Orca/Bambu LOGICAL_PART_PLATE_GAP: plates are laid out at 1.2x bed size
 DEFAULT_BED = [(0.0, 0.0), (256.0, 0.0), (256.0, 256.0), (0.0, 256.0)]
-VERSION = "0.18.7"  # the metadata block's version; tests keep the two equal
+VERSION = "0.18.9"  # the metadata block's version; tests keep the two equal
 MAX_COPIES = 300  # ponytail: fill cap so tiny parts on a big bed don't run for minutes; raise if needed
 
 
@@ -912,6 +912,8 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
     Returns ({item.index: (shape, x, y, center)}, [unplaced items], [copies]); copies
     (fill mode only) are (source item, shape, x, y, center).
     """
+    if not items:
+        return {}, [], []
     progress = _checkpoints(progress)
     prepared, cache = [], {}
     for n, it in enumerate(items):
@@ -938,6 +940,12 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
             placed, failed, copies, bbox = alt
         elif p.fill and not failed:  # ponytail: greedy fill only as fallback, it is the slow path
             copies = _fill(prepared, occ, bbox, progress, p.copies)
+    if failed or (p.fill and len(copies) < p.copies):
+        # Lattice area is only a proxy: an equally populated orthogonal grid can leave room
+        # for more parts in its remaining band. Compare complete layouts, not tile density.
+        alt = _orthogonal_layout(prepared, blocked, p, progress)
+        if alt and (len(alt[0]), len(alt[2])) > (len(placed), len(copies)):
+            placed, failed, copies, bbox = alt
     if p.center and placed:
         if copies:  # a fill that stopped at the copy limit is a corner cluster: centre it like any layout
             spots = [(s, x, y) for s, x, y, _ in placed.values()] + [(s, x, y) for _, s, x, y, _ in copies]
@@ -1136,6 +1144,64 @@ def _lattice_layout(prepared, blocked, p: Params, progress=None):
             return trials[i]
         found = [found[i]]
     return _pattern_layout(prepared, group, blocked, p, found[0], progress)
+
+
+def _orthogonal_layout(prepared, blocked, p: Params, progress=None):
+    """Keep at most two permitted axis grids as finalists, then fill their gaps normally.
+
+    The densest lattice can drift across the bed and spoil a remaining row. An axis grid
+    need not have the smallest cell area to win after residual filling. Pitches and every
+    spot use the existing conservative collision masks; this never relaxes spacing.
+    """
+    if not prepared:
+        return None
+    groups: dict = {}
+    for entry in prepared:
+        groups.setdefault(_footprint_key(entry[0]), []).append(entry)
+    group = max(groups.values(), key=lambda g: len(g) * int(g[0][2][0].raw.sum()))
+    if len(group) < 2 and not p.fill:
+        return None
+    lead, _, shapes = group[0]
+    current = _z_angle(lead.transform)
+    tried, axes = [], set()
+    for s in shapes:
+        world = current + s.angle
+        if p.step > 0 and abs(math.remainder(world, 90.0)) >= 1e-6:
+            continue
+        axis = round(world / 90) % 2
+        if axis not in axes:
+            tried.append(s)
+            axes.add(axis)
+    occ_f = np.fft.rfft2(blocked.astype(np.float32))
+    best = None
+    for n, s in enumerate(tried):
+        if progress:
+            progress(n, len(tried), Phase("Trying repeating patterns", "patterns"))
+        kh, kw = s.kernel.shape
+        if (not s.raw.size or not s.raw.any() or not kh or not kw or not s.kernel.any()
+                or kh > blocked.shape[0] or kw > blocked.shape[1] or 4 * kh * kw > blocked.size):
+            continue
+        forb = _forbidden(s)
+        cy, cx = forb.shape[0] // 2, forb.shape[1] // 2
+        # Nonempty masks forbid their own center and have a clear distant boundary.
+        # Keep positive pitches even if an unexpected/degenerate mask violates that contract.
+        ys, xs = np.flatnonzero(~forb[cy + 1:, cx]), np.flatnonzero(~forb[cy, cx + 1:])
+        if not len(ys) or not len(xs):
+            continue
+        py, px = int(ys[0]) + 1, int(xs[0]) + 1
+        v1, v2 = (py, 0), (0, px)
+        if not _clear(forb, v1, v2):
+            continue
+        valid = ~_hits(occ_f, blocked.shape, s.kernel)
+        if not valid.any():
+            continue
+        spots = [(s, x, y) for y, x in _lattice_spots(valid, v1, v2)]
+        trial = _pattern_layout(prepared, group, blocked, p, spots, progress)
+        if best is None or (len(trial[0]), len(trial[2])) > (len(best[0]), len(best[2])):
+            best = trial
+        if len(best[0]) == len(prepared) and len(best[2]) == (p.copies if p.fill else 0):
+            break  # no finalist can beat all originals plus the requested copy limit
+    return best
 
 
 def _pattern_layout(prepared, group, blocked, p: Params, spots, progress=None):

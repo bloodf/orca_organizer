@@ -440,7 +440,118 @@ def check_round_layout(parts, copies, d, spacing, bed):
             assert g >= spacing - EPS, f"parts {i} and {j}: gap {g:.4f} < spacing {spacing}"
 
 
+
+def test_orthogonal_finalist_fills_the_band_beside_a_tower():
+    """A slightly drifting lattice left 2 of 18 tiles out; its axis grid leaves a usable top band."""
+    name = 'tile48x69'
+    SHAPES[name] = [rect(0, 0, 48, 69)]
+    obstacle = rect(2, 225, 37, 260)
+    for fill, count in ((True, 1), (False, 18)):
+        p = sa.Params(spacing=2.0, res=0.5, step=90.0, fill=fill)
+        parts, copies, failed, angles = run_nest([(name, count)], p, [obstacle], bed=270.0)
+        assert not failed and len(parts) + len(copies) >= 18, (fill, len(parts), len(copies), len(failed))
+        assert all(abs(math.remainder(a, 90)) < EPS for a in angles)
+        check_layout(list(parts.values()) + copies, p.spacing, [obstacle], bed=270.0)
+
+
+def test_orthogonal_finalist_preserves_limits_and_incumbent_ties():
+    """No original is traded for a copy, allowed angles/cap stay intact, ties keep exact poses."""
+    SHAPES['tile48x69'] = [rect(0, 0, 48, 69)]
+    obstacle = rect(2, 225, 37, 260)
+    for spec, step, cap in (([('tile48x69', 1)], 0, 300),
+                            ([('tile48x69', 1)], 90, 2),
+                            ([('tile48x69', 18), ('sq20', 1)], 90, 300)):
+        p = sa.Params(spacing=2, res=0.5, step=step, fill=True, copies=cap)
+        original = sa._orthogonal_layout
+        try:
+            sa._orthogonal_layout = lambda *a, **kw: None
+            before = run_nest(spec, p, [obstacle], bed=270)
+        finally:
+            sa._orthogonal_layout = original
+        after = run_nest(spec, p, [obstacle], bed=270)
+        score = lambda r: (len(r[0]), len(r[1]))
+        assert score(after) >= score(before)
+        assert len(after[1]) <= cap
+        if step == 0:
+            assert all(a == 0 for a in after[3])
+        if score(after) == score(before):
+            assert before[0].keys() == after[0].keys()
+            for idx in before[0]:
+                assert all(np.array_equal(a, b) for a, b in zip(before[0][idx], after[0][idx]))
+            assert all(all(np.array_equal(a, b) for a, b in zip(x, y))
+                       for x, y in zip(before[1], after[1]))
+        check_layout(list(after[0].values()) + after[1], 2, [obstacle], bed=270)
+
+
+def test_orthogonal_finalist_honours_cancellation_and_skips_oversized_parts():
+    SHAPES['oversized'] = [rect(0, 0, 400, 400)]
+    p = sa.Params(spacing=2, res=0.5, step=90, fill=True)
+    origin, blocked = sa._bed_grid([(0, 0), (100, 0), (100, 100), (0, 100)], [], p.res)
+    item, _ = make_item(0, 'sq20')
+    prepared = [(item, sa._center(item), sa._shapes(item, p)[1])]
+    class Stop(Exception):
+        pass
+    def cancel(*args):
+        raise Stop()
+    try:
+        sa._orthogonal_layout(prepared, blocked, p, cancel)
+    except Stop:
+        pass
+    else:
+        raise AssertionError('cancellation was swallowed')
+    item, _ = make_item(0, 'oversized')
+    assert sa._orthogonal_layout([(item, sa._center(item), sa._shapes(item, p)[1])], blocked, p) is None
+
+
+def test_orthogonal_finalist_handles_empty_and_degenerate_inputs():
+    blocked = np.zeros((40, 40), bool)
+    p = sa.Params(fill=True, step=90)
+    assert sa.nest([], blocked, p) == ({}, [], [])
+    assert sa._orthogonal_layout([], blocked, p) is None
+    item, _ = make_item(0, 'sq20')
+    raw = np.zeros((2, 2), bool)
+    empty = sa.Shape(0, raw, raw.copy(), 0, 1, 1)
+    assert sa._orthogonal_layout([(item, sa._center(item), [empty])], blocked, p) is None
+    invalid_kernel = sa.Shape(0, np.ones((2, 2), bool), raw.copy(), 0, 1, 1)
+    assert sa._orthogonal_layout([(item, sa._center(item), [invalid_kernel])], blocked, p) is None
+    # A near-bed part is valid but not worth a large lattice FFT (same bound as _lattice).
+    large = sa.Shape(0, np.ones((25, 25), bool), np.ones((25, 25), bool), 0, 12, 12)
+    original = sa._forbidden
+    try:
+        def unexpected(shape):
+            raise AssertionError('large finalist should skip the lattice FFT')
+        sa._forbidden = unexpected
+        assert sa._orthogonal_layout([(item, sa._center(item), [large])], blocked, p) is None
+    finally:
+        sa._forbidden = original
+    # Stop after a finalist reaches every original plus the requested copy count.
+    small = sa.Shape(0, np.ones((2, 2), bool), np.ones((2, 2), bool), 0, 1, 1)
+    turned = sa.Shape(90, small.raw, small.kernel, 0, 1, 1)
+    original_layout, calls = sa._pattern_layout, []
+    try:
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return original_layout(*args, **kwargs)
+        sa._pattern_layout = counted
+        limited = sa.Params(fill=True, copies=1, step=90)
+        result = sa._orthogonal_layout([(item, sa._center(item), [small, turned])], blocked, limited)
+        assert result and len(result[0]) == 1 and len(result[2]) == 1 and len(calls) == 1
+    finally:
+        sa._pattern_layout = original_layout
+    # Defensive no-free-offset guard: an invalid helper result cannot produce zero pitch.
+    nonempty = sa.Shape(0, np.ones((2, 2), bool), np.ones((2, 2), bool), 0, 1, 1)
+    original = sa._forbidden
+    try:
+        sa._forbidden = lambda shape: np.ones((5, 5), bool)
+        assert sa._orthogonal_layout([(item, sa._center(item), [nonempty])], blocked, p) is None
+    finally:
+        sa._forbidden = original
+
 if __name__ == "__main__":
+    test_orthogonal_finalist_handles_empty_and_degenerate_inputs()
+    test_orthogonal_finalist_preserves_limits_and_incumbent_ties()
+    test_orthogonal_finalist_honours_cancellation_and_skips_oversized_parts()
+    test_orthogonal_finalist_fills_the_band_beside_a_tower()
     test_gap_offsets_are_exact_for_unit_cells()
     test_fft_dilation_is_identical_to_the_shift_loop()
     test_screen_falls_back_to_every_angle()

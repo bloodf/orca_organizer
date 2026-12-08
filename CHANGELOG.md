@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.9 (2026-12-08)
+
+- Arrange and Fill also compare axis-aligned repeating layouts after filling their gaps. A denser but slightly drifting pattern could leave room unused beside a prime tower; a regression now fits 18 rectangular tiles where the earlier result fit 16, with the same spacing and collision checks. Originals take priority over extra copies, and equally populated layouts keep the existing result.
+
 ## 0.18.7 (2026-12-07)
 
 - Shared Orca UI foundation 5.22.5. Fix in its plugin mesh: two updates to a plugin's entry at the same moment no longer lose one of them. Nothing else changes in what the plugin does and there is nothing to set.
