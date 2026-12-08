@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.8 (2026-12-08)
+
+- Update the shared UI foundation to 5.23.0 and rebuild the embedded panel and mesh helper so the shipped plugin matches its dependencies.
+
 ## 0.18.7 (2026-12-07)
 
 - Shared Orca UI foundation 5.22.5. Fix in its plugin mesh: two updates to a plugin's entry at the same moment no longer lose one of them. Nothing else changes in what the plugin does and there is nothing to set.
