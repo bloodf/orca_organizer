@@ -20,7 +20,12 @@ the main window is called **Organizer**.
    most promising rotations the distance between copies is measured again on
    pixels up to 8 times finer than the grid, and the pattern is tried in
    every direction, so rows of small parts reach across the whole bed. The
-   result that places more parts wins.
+   result that places more parts wins. At most two axis-aligned grids, using
+   only allowed rotations, are also compared after their gaps have been filled:
+   a slightly slanted repeating pattern can otherwise waste a remaining band
+   beside a prime tower. Originals take priority over added copies; a tie keeps
+   the earlier layout. This is still a bounded heuristic, not a guarantee of
+   the mathematically fullest possible layout.
 4. Rewrites only the object transforms in the copy, saves it as a new file
    and opens it in OrcaSlicer. Your original project file is never modified,
    and earlier arranged copies are never overwritten.

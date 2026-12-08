@@ -1216,6 +1216,35 @@ def test_settings_that_are_not_numbers_are_explained():
             assert "not a number" in why and nxt.startswith("Save the project again"), why
 
 
+
+def test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower():
+    """Exercise project read, tower reservation, planner and written 3MF, not just nest()."""
+    from test_packing import check_layout, rect
+    cfg = {'printable_area': ['0x0', '270x0', '270x270', '0x270'],
+           'enable_prime_tower': '1', 'wipe_tower_x': ['5'], 'wipe_tower_y': ['228'],
+           'prime_tower_width': '29', 'prime_tower_brim_width': '3', 'layer_height': '0.2'}
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, 'input.3mf'), Path(d, 'output.3mf')
+        simple_project(src, [box(0, 0, 48, 69)], [(0, tf(0, 50, 50))], cfg, filament_settings(1))
+        with zipfile.ZipFile(src) as z:
+            files = {n: z.read(n) for n in z.namelist()}
+        files['3D/3dmodel.model'] = files['3D/3dmodel.model'].replace(b'<triangle ', b'<triangle paint_color="0C" ', 1)
+        with zipfile.ZipFile(src, 'w') as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        original = src.read_bytes()
+        report = sa.arrange_3mf(src, dst, sa.Params(spacing=2, res=0.5, step=90, fill=True))
+        assert report['placed'] == 1 and report['added'] == 17 and report['unplaced'] == [], report
+        assert report['prime_tower'] and src.read_bytes() == original
+        pkg = sa.Package(dst)
+        try:
+            items = pkg.items()
+            assert len(items) == 18 and len({it.index for it in items}) == 18
+            pieces = [[v[:4, :2]] for it in items for v, _ in it.parts]
+            check_layout(pieces, 2, [rect(2, 225, 37, 260)], bed=270)
+        finally:
+            pkg.close()
+
 if __name__ == "__main__":
     test_plate_beyond_1_without_plate_list_is_refused()
     test_bad_project_setting_is_not_reported_as_bad_spacing()
@@ -1235,6 +1264,7 @@ if __name__ == "__main__":
     test_refine_keeps_rotation_disabled()
     test_invalid_parameters_and_config_are_rejected_early()
     test_write_failure_keeps_earlier_output_and_leaves_no_partial_file()
+    test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower()
     test_interlocking_combs_fit_on_plate_2()
     test_crowded_plate_spacing_zero_with_obstacle()
     test_auto_mode_refines_to_fit_tight_interlock()
