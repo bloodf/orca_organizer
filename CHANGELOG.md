@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.19.0 (2026-12-09)
+## Unreleased
 
 - Russian translation. Thanks to @orca_70e3dfe794 for asking on Orca Cloud. Organizer follows OrcaSlicer when it runs in Russian (`ru_RU`): every button, tooltip, setting, progress line, result and error is in Russian, using OrcaSlicer's own Russian terms (стол, модель, черновая башня, кайма). Numbers are written the Russian way (2,5 мм, 12 345) and counts use Russian's three plural forms (1 копия, 2 копии, 5 копий). Long words in the two main buttons now hyphenate instead of overflowing when the dock is very narrow.
 - Update the shared UI foundation to 5.24.0 and rebuild the embedded panel and mesh helper.
