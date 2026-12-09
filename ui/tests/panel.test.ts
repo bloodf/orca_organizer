@@ -757,6 +757,28 @@ describe('errors (O03, B-27)', () => {
     expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
     expect(panel.isError()).toBe(true);
   });
+  it('keeps a failed start on screen when the next poll still carries the previous finished job', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    panel.organizer.again();
+    await panel.flush();
+    panel.q('#go')!.click();
+    await panel.deliver({ text: 'EN', error: true, busy: false, msg: { code: 'start_failed', cause: { code: 'unexpected' }, detail: 'disk full' } });
+    expect(panel.isError()).toBe(true);
+    // Python still holds j0: its poll answer must not bring back the old result over the failure
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    expect(panel.isError()).toBe(true);
+    expect(panel.q('#result')).toBeNull();
+    // a late message of an older job changes nothing
+    await panel.deliver({ job: 'jx', text: 'late', busy: false, msg: null });
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    expect(panel.isError()).toBe(true);
+    // a new run clears it as usual
+    panel.q('#go')!.click();
+    await panel.deliver({ job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
+    expect(panel.isError()).toBe(false);
+  });
 });
 
 describe('cancel', () => {

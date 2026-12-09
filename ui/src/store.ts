@@ -59,6 +59,8 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
   // Plain bookkeeping that never needs to redraw anything.
   let job: string | null = null;
   let done: string | null = null;
+  /** Arrange or Fill failed to start: Python still holds the previous job, so its polls must not replace the failure. */
+  let startFailed = false;
   let last = now();
   let retryAt = 0;
   let focusSeq = 0;
@@ -222,8 +224,11 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     // Arrange or Fill was just pressed: a sync about the same (or no) job, with nothing running, answers a poll sent
     // before it (the reply to the request is its start, a start_failed or, with a run already going, a busy sync).
     // It must not end "Starting…" or drop a Cancel pressed meanwhile.
-    if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && state.status?.kind === 'starting') return;
+    // After a failed start the same holds: those syncs still carry the previous job's snapshot (often a success).
+    if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && (state.status?.kind === 'starting' || startFailed)) return;
+    const wasStarting = state.status?.kind === 'starting';
     if (m.sync || m.start) {
+      startFailed = false; // another job, a running one or a new start: the failure is no longer the latest word
       // Cancel pressed before the plugin named the new job: send it now that the id is known.
       const cancelNew = !!m.start && state.cancelling && state.status?.kind === 'starting';
       if (m.job !== job && !cancelNew) state.cancelling = false;
@@ -240,7 +245,10 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     if (m.start) state.validation = false;
     if ('text' in m) {
       state.status = { kind: 'job', msg: m.msg || null, text: m.text ?? '', error: !!m.error, hasPath: !!m.path };
-      if (m.msg?.code === 'start_failed') state.cancelling = false;
+      if (m.msg?.code === 'start_failed') {
+        state.cancelling = false;
+        startFailed = wasStarting && !m.busy;
+      }
       // A job's error is already its own (the job id is in the banner key); one outside a job is counted.
       if (m.error && !('job' in m)) state.errorSeq++;
     }

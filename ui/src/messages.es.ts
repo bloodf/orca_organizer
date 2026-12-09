@@ -131,7 +131,7 @@ export function es(num: Num, plural: Plural): Strings {
     res: {
       placed: (a) => num(a.placed) + ' ' + plural(a.placed, 'objeto colocado', 'objetos colocados') + '.',
       added: (a) => 'Se llenó la cama con ' + num(a.added) + ' ' + plural(a.added, 'copia más', 'copias más') + (a.per ? ' (' + a.per + ').' : '.'),
-      limit: (a) => 'Se detuvo en el límite de ' + num(a.max) + ' copias.',
+      limit: (a) => 'Se detuvo en el límite de ' + num(a.max) + ' ' + plural(a.max, 'copia', 'copias') + '.',
       tower: 'Se dejó libre un área estimada para la torre de purga, borde de adherencia incluido. Su tamaño real solo se conoce después de laminar: revísalo en Orca.',
       clearance: (a) =>
         'La secuencia de impresión es “Por objeto”: se mantuvo un margen XY de ' + num(a.clearance) + ' mm entre las piezas. Orca aún comprueba la altura y el orden de impresión.',
