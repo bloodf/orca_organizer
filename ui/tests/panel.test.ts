@@ -779,6 +779,24 @@ describe('errors (O03, B-27)', () => {
     await panel.deliver({ job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
     expect(panel.isError()).toBe(false);
   });
+  it('keeps a failed start from the other open surface on screen over the previous finished job', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    // an error of a poll (not a start) shows, but leaves the result and the next syncs alone
+    await panel.deliver({ text: 'EN', error: true, busy: false, msg: { code: 'start_failed', cause: { code: 'unexpected' }, detail: 'poll' } });
+    expect(panel.isError()).toBe(true);
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    expect(panel.isError()).toBe(false);
+    expect(panel.q('#result')).not.toBeNull();
+    // Arrange was pressed in the Organizer tab, not here; its failure is broadcast to every surface
+    await panel.deliver({ start_error: true, text: 'EN', error: true, busy: false, msg: { code: 'start_failed', cause: { code: 'unexpected' }, detail: 'disk full' } });
+    expect(panel.isError()).toBe(true);
+    expect(panel.q('#result')).toBeNull();
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
+    expect(panel.isError()).toBe(true);
+    expect(panel.q('#result')).toBeNull();
+  });
 });
 
 describe('cancel', () => {

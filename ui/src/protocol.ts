@@ -68,6 +68,8 @@ export interface StaleRef {
 export interface HostMessage {
   sync?: boolean;
   start?: boolean;
+  /** With a start_failed: the failure answers an Arrange or Fill request (other errors carry no flag). */
+  start_error?: boolean;
   job?: string | null;
   busy?: boolean;
   text?: string;

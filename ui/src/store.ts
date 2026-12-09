@@ -247,7 +247,14 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.status = { kind: 'job', msg: m.msg || null, text: m.text ?? '', error: !!m.error, hasPath: !!m.path };
       if (m.msg?.code === 'start_failed') {
         state.cancelling = false;
-        startFailed = wasStarting && !m.busy;
+        // Also when the start was pressed on the other open surface (tab or dock panel): the failure is the latest
+        // word on both, and the previous job's result would sit under it and come back with the next poll.
+        // An error of a poll, open or finish is not a start: it leaves the result and later syncs alone.
+        startFailed = !m.sync && !m.busy && (wasStarting || !!m.start_error);
+        if (startFailed) {
+          state.resultVisible = false;
+          state.path = null;
+        }
       }
       // A job's error is already its own (the job id is in the banner key); one outside a job is counted.
       if (m.error && !('job' in m)) state.errorSeq++;

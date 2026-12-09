@@ -349,7 +349,9 @@ def test_cancel_while_running_writes_and_opens_nothing():
         panel.on_message({"action": "finish", "job": job.id})
         assert job.state == "cancelled" and outputs(tmp) == [] and not opened
         after = [m for m in log["posts"][n:] if m.get("job") == job.id]
-        assert len(after) == 1 and after[0]["done"] and "cancelled" in after[0]["text"], after
+        assert len(after) == 2 and after[0]["done"] and "cancelled" in after[0]["text"], after
+        # the late relay is answered with the job as it ended, so a page that took it for "saving" settles at once
+        assert after[1]["sync"] and not after[1]["busy"] and after[1]["msg"]["code"] == "cancelled", after
         assert not job.src.exists() and not job.src.parent.exists(), "cancelled job keeps no snapshot"
         panel.on_message({"action": "arrange", "spacing": 1})  # a new job can start afterwards
         pump(pending, lambda: sa._session.job.state == "done")
@@ -1793,6 +1795,30 @@ def test_a_worker_that_cannot_start_leaves_no_stuck_job():
         page.on_message({"action": "arrange", "spacing": 1})  # the next click runs
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "done", ui)
+        # After a finished job, a worker that cannot start announces nothing: the page never hears of a new job
+        # it would have to forget again, and the finished one stays the session's job
+        seen = len(log["page_posts"])
+        threading.Thread.start = denied
+        try:
+            page.on_message({"action": "arrange", "spacing": 1})
+        finally:
+            threading.Thread.start = real
+        posts = [m for m, *_ in log["page_posts"][seen:]]
+        assert not any(m.get("start") for m in posts), posts
+        assert posts[-1]["error"] and posts[-1]["msg"]["code"] == "start_failed" and posts[-1]["start_error"], posts
+        assert sa._session.job is job and job.state == "done"
+        # an error that does not answer Arrange or Fill is not marked as a start: the page keeps the result
+        real_sync = sa._session.sync
+
+        def broken():
+            raise RuntimeError("context unreadable")
+        sa._session.sync = broken
+        try:
+            page.on_message({"action": "poll"})
+        finally:
+            sa._session.sync = real_sync
+        last = log["page_posts"][-1][0]
+        assert last["msg"]["code"] == "start_failed" and "start_error" not in last, last
 
 
 def test_settings_are_not_sent_until_they_are_known():
@@ -1822,6 +1848,14 @@ def test_settings_are_not_sent_until_they_are_known():
         finally:
             Path.read_text = real
         assert session.prefs() == {"spacing": 3, "rotation": "keep"}
+
+def test_a_saved_rotation_of_the_wrong_type_is_dropped():
+    """settings.json edited by hand: a list or object as rotation is ignored, not a TypeError on every sync."""
+    sa = t.sa
+    with tempfile.TemporaryDirectory() as d:
+        for bad in ("[]", "{}", "[1]", "null", "90"):
+            Path(d, sa.PREFS_FILE).write_text('{"spacing": 3, "rotation": %s}' % bad, encoding="utf-8")
+            assert sa._Session(lambda: d).prefs() == {"spacing": 3}, bad
 
 
 def test_two_windows_saving_settings_at_once_lose_nothing():
@@ -2068,6 +2102,7 @@ if __name__ == "__main__":
     test_a_result_finished_before_the_saving_post_is_not_overwritten()
     test_a_worker_that_cannot_start_leaves_no_stuck_job()
     test_settings_are_not_sent_until_they_are_known()
+    test_a_saved_rotation_of_the_wrong_type_is_dropped()
     test_two_windows_saving_settings_at_once_lose_nothing()
     test_settings_held_by_a_stuck_window_are_left_alone()
     test_a_poll_never_sees_a_finished_job_with_its_running_text()
