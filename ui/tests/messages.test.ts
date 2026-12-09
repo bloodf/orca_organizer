@@ -39,8 +39,8 @@ const SHOWN = Object.values({ ...ARGS, i: 74 }).map(String);
 const BARE = { ...ARGS, objects: null, n: null, per: '', subject: '' };
 
 describe('messages', () => {
-  it('supports English, Brazilian Portuguese, Spanish, German, Simplified Chinese and Polish', () => {
-    expect([...LANGS]).toEqual(['en', 'pt-BR', 'es', 'de', 'zh-CN', 'pl']);
+  it('supports English, Brazilian Portuguese, Spanish, German, Simplified Chinese, Polish and Russian', () => {
+    expect([...LANGS]).toEqual(['en', 'pt-BR', 'es', 'de', 'zh-CN', 'pl', 'ru']);
   });
 
   it.each(OTHERS)('%s has exactly the keys of English: none missing, none extra', (lang) => shape(ENGLISH, strings(lang), lang));
@@ -92,7 +92,8 @@ describe('messages', () => {
     for (const l of ['de', 'de_DE', 'de-CH', 'DE_at']) expect(pickLang(l), l).toBe('de');
     for (const l of ['zh_CN', 'zh-CN', 'zh', 'zh-Hans-CN', 'zh_TW', 'zh-Hant-TW', 'ZH_cn']) expect(pickLang(l), l).toBe('zh-CN');
     for (const l of ['pl', 'pl_PL', 'pl-PL', 'PL', 'PL_pl']) expect(pickLang(l), l).toBe('pl');
-    for (const l of ['en', 'en_US', 'fr_FR', 'ru_RU', 'ja', 'ko', 'esperanto', 'constructor', '', null, undefined]) expect(pickLang(l), String(l)).toBe('en');
+    for (const l of ['ru', 'ru_RU', 'ru-RU', 'RU', 'RU_ru']) expect(pickLang(l), l).toBe('ru');
+    for (const l of ['en', 'en_US', 'fr_FR', 'uk_UA', 'ja', 'ko', 'esperanto', 'constructor', '', null, undefined]) expect(pickLang(l), String(l)).toBe('en');
   });
 
   it('formats numbers by language for presentation only', () => {
@@ -102,6 +103,7 @@ describe('messages', () => {
     expect(numberFormat('de')(1234.5)).toBe('1.234,5');
     expect(numberFormat('zh-CN')(1234.5)).toBe('1,234.5');
     expect(numberFormat('pl')(12345.5)).toBe('12\u00a0345,5');
+    expect(numberFormat('ru')(12345.5)).toBe('12\u00a0345,5');
     expect(strings('pt-BR').ctx({ name: 'P', plate: 1, objects: 1234 })).toBe('P · placa 1 selecionada · 1.234 objetos no projeto');
     expect(strings('es').ctx({ name: 'P', plate: 1, objects: 12345 })).toBe('P · cama 1 seleccionada · 12.345 objetos en el proyecto');
     expect(strings('de').ctx({ name: 'P', plate: 1, objects: 1234 })).toBe('P · Platte 1 ausgewählt · 1.234 Objekte im Projekt');
@@ -111,12 +113,13 @@ describe('messages', () => {
     expect(cause('es', 'bad_res')[1]).toContain('0,5');
     expect(cause('zh-CN', 'bad_res')[1]).toContain('0.5');
     expect(cause('pl', 'spacing_large', { spacing: 300, limit: 37.5 })[1]).toBe('Wpisz odstęp mniejszy niż 37,5 mm i spróbuj ponownie.');
+    expect(cause('ru', 'spacing_large', { spacing: 300, limit: 37.5 })[1]).toBe('Введите отступ меньше 37,5 мм и повторите попытку.');
   });
 
   it('writes Spanish and German numbers as the system region does, when the system speaks that language', () => {
     const system = (...languages: string[]) => vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
     system('en-US', 'en');
-    expect(LANGS.map(localeOf)).toEqual(['en-US', 'pt-BR', 'es', 'de', 'zh-CN', 'pl-PL']);
+    expect(LANGS.map(localeOf)).toEqual(['en-US', 'pt-BR', 'es', 'de', 'zh-CN', 'pl-PL', 'ru-RU']);
     system('es-MX', 'es', 'en');
     expect(localeOf('es')).toBe('es-MX'); // 2.5, where Spain and Argentina write 2,5
     expect(new Intl.NumberFormat(localeOf('es')).format(2.5)).toBe('2.5');
@@ -125,7 +128,7 @@ describe('messages', () => {
     expect(localeOf('de')).toBe('de-CH');
     expect(localeOf('es')).toBe('es');
     system('pt-PT', 'fr-CA');
-    expect(LANGS.map(localeOf)).toEqual(['en-US', 'pt-BR', 'es', 'de', 'zh-CN', 'pl-PL']); // other languages keep one way of writing
+    expect(LANGS.map(localeOf)).toEqual(['en-US', 'pt-BR', 'es', 'de', 'zh-CN', 'pl-PL', 'ru-RU']); // other languages keep one way of writing
   });
 
   it('pluralises by each language\'s own rule; Chinese has no plural (O05)', () => {
@@ -176,5 +179,27 @@ describe('messages', () => {
     expect(pl.ctx({ name: 'P', plate: 1, objects: 0 })).toContain(' · 0 obiektów w projekcie');
     expect(pl.res.placed({ placed: 104 })).toBe('Rozmieszczono 104 obiekty.');
     expect(pl.res.added({ added: 113, per: '' })).toBe('Wypełniono płytę: dodano 113 kopii.');
+  });
+
+  it('ru: one, few and many by the CLDR rule (1, 2, 5, 11, 21, 22, 25)', () => {
+    const ru = strings('ru');
+    const ns = [1, 2, 5, 11, 21, 22, 25];
+    expect(ns.map((n) => ru.ctx({ name: 'P', plate: 1, objects: n }).split(' · ')[2])).toEqual([
+      '1 модель в проекте', '2 модели в проекте', '5 моделей в проекте', '11 моделей в проекте', '21 модель в проекте', '22 модели в проекте', '25 моделей в проекте',
+    ]);
+    expect(ns.map((n) => ru.count({ i: 0, n: null, count: n, subject: '' }))).toEqual([
+      'Добавлена 1 копия', 'Добавлено 2 копии', 'Добавлено 5 копий', 'Добавлено 11 копий', 'Добавлена 21 копия', 'Добавлено 22 копии', 'Добавлено 25 копий',
+    ]);
+    expect(ns.map((n) => cause('ru', 'plate_gone', { plate: 9, plates: n })[0])).toEqual([
+      'Стола 9 нет: в проекте 1 стол.', 'Стола 9 нет: в проекте 2 стола.', 'Стола 9 нет: в проекте 5 столов.', 'Стола 9 нет: в проекте 11 столов.',
+      'Стола 9 нет: в проекте 21 стол.', 'Стола 9 нет: в проекте 22 стола.', 'Стола 9 нет: в проекте 25 столов.',
+    ]);
+    expect(ru.ctx({ name: 'P', plate: 1, objects: 0 })).toContain(' · 0 моделей в проекте');
+    expect(ru.res.placed({ placed: 1 })).toBe('Размещена 1 модель.');
+    expect(ru.res.placed({ placed: 104 })).toBe('Размещено 104 модели.');
+    expect(ru.res.added({ added: 113, per: '' })).toBe('Стол заполнен: добавлено 113 копий.');
+    expect(ru.res.added({ added: 21, per: 'a ×21' })).toBe('Стол заполнен: добавлена 21 копия (a ×21).');
+    expect(ru.res.limit({ max: 300 })).toBe('Достигнут предел в 300 копий.');
+    expect(ru.res.limit({ max: 1 })).toBe('Достигнут предел в 1 копию.');
   });
 });

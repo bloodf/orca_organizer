@@ -157,10 +157,11 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 /* A label that does not fit (200 % zoom in the dock) wraps between words: the name of an action is never cut. */
 /* 14 px sits between the foundation's text-md (13) and text-lg (15); 15 px cuts "Preencher a placa" at 200 % zoom in the dock. */
 .actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
-.actions :deep(.p-button-label) { flex: 0 1 auto; overflow-wrap: break-word; }
+/* A word longer than the button (Russian «Расставить» at 200 % zoom in the dock) is hyphenated by the page's language. */
+.actions :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 /* The meta beside the title, not pushed to the far edge, and cut rather than wrapped (200 % zoom in the dock). */
 .more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.more :deep(.oui-disclosure-title) { flex: 0 1 auto; }
+.more :deep(.oui-disclosure-title) { flex: 0 1 auto; hyphens: auto; }
 .more + .more { margin-top: calc(-1 * var(--oui-s2)); }
 .more-body { display: grid; gap: var(--oui-s3); }
 .rotation { border: 0; margin: 0; padding: 0; min-width: 0; }

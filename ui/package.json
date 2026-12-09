@@ -1,6 +1,6 @@
 {
   "name": "orca-organizer-ui",
-  "version": "0.18.9",
+  "version": "0.19.0",
   "private": true,
   "type": "module",
   "description": "Vue 3 + PrimeVue panel of the Organizer plugin. Built into one offline HTML file and embedded in ../shape_arrange.py.",
@@ -12,7 +12,7 @@
     "check:embedded": "vite build && node scripts/embed.mjs --check"
   },
   "dependencies": {
-    "@orca-plugins/ui-foundation": "github:bloodf/orca-ui-foundation#v5.23.0",
+    "@orca-plugins/ui-foundation": "github:bloodf/orca-ui-foundation#v5.24.0",
     "@primeuix/themes": "3.1.1",
     "primevue": "5.0.6",
     "vue": "3.5.47"
