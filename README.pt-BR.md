@@ -197,7 +197,7 @@ Não. As peças mantêm a altura e ficam na mesa. Elas só se movem em X e Y e g
 
 ## 🌍 Idiomas
 
-Inglês, português do Brasil, espanhol, alemão, chinês simplificado e polonês. O painel segue o idioma do OrcaSlicer e mostra inglês em qualquer outro.
+Inglês, português do Brasil, espanhol, alemão, chinês simplificado, polonês e russo. O painel segue o idioma do OrcaSlicer e mostra inglês em qualquer outro.
 
 ## 🧩 Mais plugins do bloodf
 

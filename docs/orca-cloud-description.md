@@ -43,7 +43,7 @@ Brims, supports and skirts are not part of the footprint, and the prime tower is
 
 Runs on your computer with no network connection. Your original project is never modified; results go to the plugin's own folder.
 
-Languages: English, Brazilian Portuguese, Spanish, German, Simplified Chinese and Polish.
+Languages: English, Brazilian Portuguese, Spanish, German, Simplified Chinese, Polish and Russian.
 
 More plugins by bloodf: [Embedder](https://cloud.orcaslicer.com/p/58222d4f9e52) · [Print Calculator](https://cloud.orcaslicer.com/p/521c07cf6de2) · [Spooler](https://cloud.orcaslicer.com/p/50c35dcbd6f3) · [Kobra Control](https://cloud.orcaslicer.com/p/59c786285255) · [U1 Control](https://cloud.orcaslicer.com/p/55b8c347d443)
 ```

@@ -57,6 +57,7 @@ describe('translations at their edges', () => {
     languages.mockReturnValue(['fr-FR']);
     expect(localeOf('es')).toBe('es');
     expect(localeOf('pl')).toBe('pl-PL');
+    expect(localeOf('ru')).toBe('ru-RU');
   });
 });
 

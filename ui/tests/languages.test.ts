@@ -1,13 +1,13 @@
 // The real panel in every language. Each state the page can be in is rendered once in English and once in the other
 // language, and nothing a person can read or a screen reader can say (text, tooltips, aria labels) may be the same
-// English sentence. Then the wording of the languages added since 0.14.0 (es, de, zh-CN, pl) is checked on the page itself.
+// English sentence. Then the wording of the languages added since 0.14.0 (es, de, zh-CN, pl, ru) is checked on the page itself.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Lang } from '../src/messages';
 import fixtures from './fixtures/english.json';
 import { mountPanel, REF, type Panel } from './helpers';
 
 /** The code OrcaSlicer's `app_language()` gives for each language, and the browser tag used before the host answers. */
-const HOST: Record<Exclude<Lang, 'en'>, string> = { 'pt-BR': 'pt_BR', es: 'es', de: 'de', 'zh-CN': 'zh_CN', pl: 'pl_PL' };
+const HOST: Record<Exclude<Lang, 'en'>, string> = { 'pt-BR': 'pt_BR', es: 'es', de: 'de', 'zh-CN': 'zh_CN', pl: 'pl_PL', ru: 'ru_RU' };
 const TRANSLATED = Object.keys(HOST) as Exclude<Lang, 'en'>[];
 
 let panel: Panel;
@@ -135,8 +135,8 @@ describe('the page in every language', () => {
     expect(document.documentElement.lang).toBe(lang);
   });
 
-  it('zh-CN: only names, units and keyboard keys are in Latin letters', async () => {
-    const texts = (await walk('zh-CN')).flat();
+  it.each(['zh-CN', 'ru'] as const)('%s: only names, units and keyboard keys are in Latin letters', async (lang) => {
+    const texts = (await walk(lang)).flat();
     for (const t of texts) expect(t.replace(DATA, '').replace(NAMES, '').replace(/Brim|build/g, ''), t).not.toMatch(/[A-Za-z]/);
   });
 });
@@ -167,7 +167,7 @@ interface Wording {
   offline: string;
 }
 
-const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl', Wording> = {
+const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
   es: {
     host: ['es', 'es_ES', 'es-MX'],
     reading: 'Leyendo…',
@@ -267,6 +267,31 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl', Wording> = {
     startFailed: 'Nie można uruchomić: Obrót musi mieć wartość „Automatyczny”, „Tylko co 90°” lub „Zachowaj orientację”.\nNastępny krok: Wybierz jedną z trzech opcji.',
     stale: 'Poniższa operacja dotyczy: bez nazwy, płyta 2, a nie bieżącego wyboru.',
     offline: 'Organizer nie odpowiada.',
+  },
+  ru: {
+    host: ['ru_RU', 'ru', 'ru-RU'],
+    reading: 'Чтение…',
+    go: 'Расставить на столе 2',
+    fill: 'Заполнить стол 2',
+    context: 'P · выбран стол 2 · 3 модели в проекте',
+    bar: 'P · Стол 2',
+    spacingError: 'Введите отступ 0 мм или больше.',
+    decimal: '2,5',
+    phase: 'P, стол 2: Размещение деталей',
+    figure: '7 из 14',
+    otherPlate: 'Стол 2 · b',
+    copies: 'Добавлено 5 копий',
+    placed: 'Размещено 2 модели.',
+    added: 'Стол заполнен: добавлено 300 копий (a ×150, b ×150).',
+    unplaced: 'Не поместились (вынесены за пределы стола): c, d',
+    open: 'Открыть снова',
+    title: 'Стол 2 заполнен',
+    opened: 'OrcaSlicer получил запрос на открытие этой копии.',
+    again: 'Новая расстановка',
+    failed: 'P, стол 2: не удалось расставить модели.\nНа столе 2 нет моделей для печати.\nЧто делать: Выберите другой стол или добавьте детали на этот.',
+    startFailed: 'Не удалось запустить: Для вращения допустимы только «Любой угол», «Только по 90°» или «Не вращать».\nЧто делать: Выберите один из трёх вариантов.',
+    stale: 'Задача ниже относится к «без названия, стол 2», а не к текущему выбору.',
+    offline: 'Organizer не отвечает.',
   },
 };
 
