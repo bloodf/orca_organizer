@@ -1805,8 +1805,20 @@ def test_a_worker_that_cannot_start_leaves_no_stuck_job():
             threading.Thread.start = real
         posts = [m for m, *_ in log["page_posts"][seen:]]
         assert not any(m.get("start") for m in posts), posts
-        assert posts[-1]["error"] and posts[-1]["msg"]["code"] == "start_failed", posts
+        assert posts[-1]["error"] and posts[-1]["msg"]["code"] == "start_failed" and posts[-1]["start_error"], posts
         assert sa._session.job is job and job.state == "done"
+        # an error that does not answer Arrange or Fill is not marked as a start: the page keeps the result
+        real_sync = sa._session.sync
+
+        def broken():
+            raise RuntimeError("context unreadable")
+        sa._session.sync = broken
+        try:
+            page.on_message({"action": "poll"})
+        finally:
+            sa._session.sync = real_sync
+        last = log["page_posts"][-1][0]
+        assert last["msg"]["code"] == "start_failed" and "start_error" not in last, last
 
 
 def test_settings_are_not_sent_until_they_are_known():
