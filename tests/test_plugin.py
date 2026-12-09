@@ -2043,7 +2043,9 @@ def test_leaving_the_mesh_writes_nothing_outside_the_storage_folder():
         sa, log, *_ = load(tmp, project)
         page = page_of(sa, log)
         page.get_ui()
+        assert "organizer" in registry().entries, "the registry must still work"
         page.on_unload()
+        assert "organizer" not in registry().entries
         assert sorted(p.name for p in data.iterdir()) == ["orca_plugins"], list(data.iterdir())
 
 

@@ -243,7 +243,11 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.stale = m.stale || '';
       state.staleRef = m.stale_ref || null;
     }
-    if (m.start) state.validation = false;
+    if (m.start) {
+      state.validation = false;
+      state.stale = ''; // a new run (also one started on the other surface) is for the current selection
+      state.staleRef = null;
+    }
     if ('text' in m) {
       state.status = { kind: 'job', msg: m.msg || null, text: m.text ?? '', error: !!m.error, hasPath: !!m.path };
       if (m.msg?.code === 'start_failed') {
