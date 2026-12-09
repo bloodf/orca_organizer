@@ -226,7 +226,6 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     // It must not end "Starting…" or drop a Cancel pressed meanwhile.
     // After a failed start the same holds: those syncs still carry the previous job's snapshot (often a success).
     if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && (state.status?.kind === 'starting' || startFailed)) return;
-    const wasStarting = state.status?.kind === 'starting';
     if (m.sync || m.start) {
       startFailed = false; // another job, a running one or a new start: the failure is no longer the latest word
       // Cancel pressed before the plugin named the new job: send it now that the id is known.
@@ -247,7 +246,13 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.status = { kind: 'job', msg: m.msg || null, text: m.text ?? '', error: !!m.error, hasPath: !!m.path };
       if (m.msg?.code === 'start_failed') {
         state.cancelling = false;
-        startFailed = wasStarting && !m.busy;
+        // Also when the start was pressed on the other open surface (tab or dock panel): the failure is the latest
+        // word on both, and the previous job's result would sit under it and come back with the next poll.
+        startFailed = !m.sync && !m.busy; // a sync only repeats a job's state, never a start
+        if (startFailed) {
+          state.resultVisible = false;
+          state.path = null;
+        }
       }
       // A job's error is already its own (the job id is in the banner key); one outside a job is counted.
       if (m.error && !('job' in m)) state.errorSeq++;
