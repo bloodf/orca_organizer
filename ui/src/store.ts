@@ -227,8 +227,8 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     // After a failed start the same holds: those syncs still carry the previous job's snapshot (often a success).
     if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && (state.status?.kind === 'starting' || startFailed)) return;
     const wasStarting = state.status?.kind === 'starting';
-    startFailed = false;
     if (m.sync || m.start) {
+      startFailed = false; // another job, a running one or a new start: the failure is no longer the latest word
       // Cancel pressed before the plugin named the new job: send it now that the id is known.
       const cancelNew = !!m.start && state.cancelling && state.status?.kind === 'starting';
       if (m.job !== job && !cancelNew) state.cancelling = false;

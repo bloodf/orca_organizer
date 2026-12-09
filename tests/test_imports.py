@@ -34,14 +34,13 @@ def test_no_function_level_imports():
 
 
 def module_imports(source):
-    """Top-level names a module's own imports load (try/except fallbacks included), function bodies left out."""
+    """Every module name the source imports, wherever the import statement sits."""
     found = set()
-    for node in ast.parse(source).body:
-        for sub in ast.walk(node) if isinstance(node, ast.Try) else [node]:
-            if isinstance(sub, ast.Import):
-                found |= {a.name.split(".")[0] for a in sub.names}
-            elif isinstance(sub, ast.ImportFrom) and sub.module and not sub.level:
-                found.add(sub.module.split(".")[0])
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            found.add(node.module.split(".")[0])
     return found
 
 
