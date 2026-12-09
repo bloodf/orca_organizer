@@ -797,6 +797,37 @@ describe('errors (O03, B-27)', () => {
     expect(panel.isError()).toBe(true);
     expect(panel.q('#result')).toBeNull();
   });
+
+  it('drops the previous run\'s stale note when a start fails, also on later polls of that hidden run', async () => {
+    panel = await mountPanel();
+    const old = { ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null };
+    const stale = { stale: 'x', stale_ref: { stem: 'P', plate: 1, action: 'arrange' } };
+    await panel.deliver(sync({ ...old, ...stale }));
+    expect(panel.q('#stale')).not.toBeNull();
+    await panel.deliver({ start_error: true, text: 'EN', error: true, busy: false, msg: { code: 'start_failed', cause: { code: 'unexpected' }, detail: 'disk full' } });
+    expect(panel.q('#stale')).toBeNull();
+    await panel.deliver(sync({ ...old, ...stale }));
+    expect(panel.isError()).toBe(true);
+    expect(panel.q('#stale')).toBeNull();
+  });
+
+  it('drops the stale note on Arrange and keeps it off through polls sent before the start', async () => {
+    panel = await mountPanel();
+    const stale = { stale: 'x', stale_ref: { stem: 'P', plate: 1, action: 'arrange' } };
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, text: 'old', msg: null, ...stale }));
+    expect(panel.q('#stale')).not.toBeNull();
+    panel.q('#go')!.click();
+    await panel.flush();
+    expect(panel.q('#stale')).toBeNull();
+    await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, text: 'old', msg: null, ...stale }));
+    expect(panel.q('#stale')).toBeNull();
+    // the other surface: a start of a new run clears the note there too
+    await panel.deliver({ start: true, job: 'j1', busy: true, text: 'running', msg: null });
+    await panel.deliver(sync({ ctx: CTX, job: 'j1', busy: true, text: 'running', msg: null, ...stale }));
+    expect(panel.q('#stale')).not.toBeNull();
+    await panel.deliver({ start: true, job: 'j2', busy: true, text: 'running', msg: null });
+    expect(panel.q('#stale')).toBeNull();
+  });
 });
 
 describe('cancel', () => {

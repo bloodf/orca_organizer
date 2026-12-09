@@ -2032,6 +2032,23 @@ def test_a_broken_mesh_never_stops_the_plugin():
         drive_page(page, log, lambda: job.state == "done", ui)
 
 
+def test_leaving_the_mesh_writes_nothing_outside_the_storage_folder():
+    """Like OrcaSlicer: storage lives under <data dir>/orca_plugins/<plugin>/; unload must not create <data dir>/organizer."""
+    with tempfile.TemporaryDirectory() as d:
+        data = Path(d) / "OrcaSlicer"
+        tmp = data / "orca_plugins" / "orca_organizer"
+        tmp.mkdir(parents=True)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, *_ = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        assert "organizer" in registry().entries, "the registry must still work"
+        page.on_unload()
+        assert "organizer" not in registry().entries
+        assert sorted(p.name for p in data.iterdir()) == ["orca_plugins"], list(data.iterdir())
+
+
 def test_the_plugin_version_constant_is_the_metadata_version():
     sa = t.sa
     header = re.search(r'^# version = "([^"]+)"', Path(sa.__file__).read_text(encoding="utf-8"), re.M).group(1)
@@ -2109,5 +2126,6 @@ if __name__ == "__main__":
     test_organizer_joins_the_plugin_mesh_and_leaves_with_its_tab()
     test_a_mesh_beat_that_cannot_start_is_replaced_by_the_page_polls()
     test_a_broken_mesh_never_stops_the_plugin()
+    test_leaving_the_mesh_writes_nothing_outside_the_storage_folder()
     test_the_plugin_version_constant_is_the_metadata_version()
     print("ok")
