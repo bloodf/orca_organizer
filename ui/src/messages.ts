@@ -313,7 +313,7 @@ function ptBR(num: Num): Strings {
     res: {
       placed: (a) => num(a.placed) + ' ' + one(a.placed, 'objeto posicionado', 'objetos posicionados') + '.',
       added: (a) => 'Placa preenchida com ' + num(a.added) + ' ' + one(a.added, 'cópia extra', 'cópias extras') + (a.per ? ' (' + a.per + ').' : '.'),
-      limit: (a) => 'Parou no limite de ' + num(a.max) + ' cópias.',
+      limit: (a) => 'Parou no limite de ' + num(a.max) + ' ' + one(a.max, 'cópia', 'cópias') + '.',
       tower: 'Área estimada da torre de limpeza (prime tower) mantida livre, brim incluído. O tamanho real só é conhecido depois do fatiamento: confira no Orca.',
       clearance: (a) =>
         'A sequência de impressão é Por objeto: mantida folga XY de ' + num(a.clearance) + ' mm entre as peças. O Orca ainda confere altura e ordem de impressão.',

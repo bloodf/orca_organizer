@@ -202,4 +202,13 @@ describe('messages', () => {
     expect(ru.res.limit({ max: 300 })).toBe('Достигнут предел в 300 копий.');
     expect(ru.res.limit({ max: 1 })).toBe('Достигнут предел в 1 копию.');
   });
+
+  it('names the copy limit in the singular when it is one', () => {
+    expect(strings('pt-BR').res.limit({ max: 1 })).toBe('Parou no limite de 1 cópia.');
+    expect(strings('es').res.limit({ max: 1 })).toBe('Se detuvo en el límite de 1 copia.');
+    expect(strings('de').res.limit({ max: 1 })).toBe('Bei der Grenze von 1 Kopie angehalten.');
+    expect(strings('pt-BR').res.limit({ max: 300 })).toBe('Parou no limite de 300 cópias.');
+    expect(strings('es').res.limit({ max: 300 })).toBe('Se detuvo en el límite de 300 copias.');
+    expect(strings('de').res.limit({ max: 300 })).toBe('Bei der Grenze von 300 Kopien angehalten.');
+  });
 });

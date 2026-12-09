@@ -137,7 +137,7 @@ export function de(num: Num, plural: Plural): Strings {
     res: {
       placed: (a) => num(a.placed) + ' ' + plural(a.placed, 'Objekt', 'Objekte') + ' platziert.',
       added: (a) => 'Platte mit ' + num(a.added) + ' zusätzlichen ' + plural(a.added, 'Kopie', 'Kopien') + ' gefüllt' + (a.per ? ' (' + a.per + ').' : '.'),
-      limit: (a) => 'Bei der Grenze von ' + num(a.max) + ' Kopien angehalten.',
+      limit: (a) => 'Bei der Grenze von ' + num(a.max) + ' ' + plural(a.max, 'Kopie', 'Kopien') + ' angehalten.',
       tower: 'Eine geschätzte Fläche für den Reinigungsturm wurde freigehalten, Rand (Brim) eingeschlossen. Seine tatsächliche Größe steht erst nach dem Slicen fest: Prüfen Sie sie in Orca.',
       clearance: (a) =>
         'Die Druckreihenfolge ist „Nach Objekt“: Zwischen den Teilen wurden ' + num(a.clearance) + ' mm XY-Freiraum eingehalten. Höhe und Reihenfolge der Objekte prüft Orca weiterhin.',
