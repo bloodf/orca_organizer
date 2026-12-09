@@ -217,10 +217,6 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.rechecking = retrying;
     }
     if (m.prefs && !prefsApplied && !state.busy) applyPrefs(m.prefs);
-    if ('stale' in m) {
-      state.stale = m.stale || '';
-      state.staleRef = m.stale_ref || null;
-    }
     // Arrange or Fill was just pressed: a sync about the same (or no) job, with nothing running, answers a poll sent
     // before it (the reply to the request is its start, a start_failed or, with a run already going, a busy sync).
     // It must not end "Starting…" or drop a Cancel pressed meanwhile.
@@ -242,6 +238,11 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     } else if ('job' in m && m.job !== job) {
       return; // a late message of an older job
     }
+    if ('stale' in m) {
+      // After the early returns: an ignored sync of a hidden job must not bring back that job's stale note.
+      state.stale = m.stale || '';
+      state.staleRef = m.stale_ref || null;
+    }
     if (m.start) state.validation = false;
     if ('text' in m) {
       state.status = { kind: 'job', msg: m.msg || null, text: m.text ?? '', error: !!m.error, hasPath: !!m.path };
@@ -254,6 +255,8 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
         if (startFailed) {
           state.resultVisible = false;
           state.path = null;
+          state.stale = ''; // the note was about the hidden run
+          state.staleRef = null;
         }
       }
       // A job's error is already its own (the job id is in the banner key); one outside a job is counted.
@@ -285,6 +288,8 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     state.validation = false;
     state.status = { kind: 'starting' };
     state.path = null;
+    state.stale = '';
+    state.staleRef = null;
     state.resultVisible = false;
     state.formOpen = false;
     state.cancelling = false;
