@@ -2036,6 +2036,7 @@ def test_leaving_the_mesh_writes_nothing_outside_the_storage_folder():
     """Like OrcaSlicer: storage lives under <data dir>/orca_plugins/<plugin>/; unload must not create <data dir>/organizer."""
     with tempfile.TemporaryDirectory() as d:
         data = Path(d) / "OrcaSlicer"
+        (data / "system").mkdir(parents=True)  # OrcaSlicer makes it at startup, before any plugin loads
         tmp = data / "orca_plugins" / "orca_organizer"
         tmp.mkdir(parents=True)
         project = tmp / "proj.3mf"
@@ -2046,7 +2047,7 @@ def test_leaving_the_mesh_writes_nothing_outside_the_storage_folder():
         assert "organizer" in registry().entries, "the registry must still work"
         page.on_unload()
         assert "organizer" not in registry().entries
-        assert sorted(p.name for p in data.iterdir()) == ["orca_plugins"], list(data.iterdir())
+        assert sorted(p.name for p in data.iterdir()) == ["orca_plugins", "system"], list(data.iterdir())
 
 
 def test_the_plugin_version_constant_is_the_metadata_version():
