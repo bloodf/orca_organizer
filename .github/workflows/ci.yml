@@ -30,5 +30,7 @@ jobs:
         run: uv run --python 3.12 --with numpy --with pillow python tests/test_packing.py
       - name: Plugin tests
         run: uv run --python 3.12 --with numpy --with pillow python tests/test_plugin.py
+      - name: Data folder guard (a checkout is never taken for OrcaSlicer's data folder)
+        run: uv run --python 3.12 --with numpy --with pillow python tests/test_data_dir_guard.py
       - name: Panel tests (embedded page, English parity, Vue components)
         run: uv run --python 3.12 --with numpy --with pillow python tests/test_panel_js.py
