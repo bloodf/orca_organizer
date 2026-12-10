@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-10)
+
+**Please test**
+
+- Make Arrange or Fill fail to start, once from the Organizer tab and once from the dock panel. Check that the error stays on screen and the previous result does not come back on the next refresh.
+- Run OrcaSlicer in Russian and check the panel text.
 
 - Russian translation. Thanks to @orca_70e3dfe794 for asking on Orca Cloud. Organizer follows OrcaSlicer when it runs in Russian (`ru_RU`): every button, tooltip, setting, progress line, result and error is in Russian, using OrcaSlicer's own Russian terms (стол, модель, черновая башня, кайма). Numbers are written the Russian way (2,5 мм, 12 345) and counts use Russian's three plural forms (1 копия, 2 копии, 5 копий). Long words in the two main buttons now hyphenate instead of overflowing when the dock is very narrow.
+- If Arrange or Fill could not start, the panel showed the error briefly and then put the previous result back on the next refresh. The error now stays, whether the run was started from the Organizer tab or the dock panel, until you start a new run. A note about an earlier hidden run no longer returns over it either.
+- A saved rotation setting in an unexpected format no longer stops the panel from loading; it is ignored.
+- After saving the arranged copy, the dock panel no longer stays on "Saving…" when the run had already ended.
+- Closing the Organizer tab no longer creates a file outside the plugin's own storage folder.
 - Update the shared UI foundation to 5.26.0 and rebuild the embedded panel and mesh helper.
 
 ## 0.18.9 (2026-12-08)
