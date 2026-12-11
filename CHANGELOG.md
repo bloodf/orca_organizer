@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.1 (2026-12-11)
+
+**Please test**
+
+- Open OrcaSlicer with Organizer and another plugin of the family installed, and check that they still see each other as before.
+
+- Shared UI foundation 5.26.1. The embedded mesh helper, which lets the family's plugins find each other inside OrcaSlicer, now only treats a folder as OrcaSlicer's data folder when it really is one. A copy of the plugin kept in a folder that happens to be named `orca_plugins` no longer writes files next to it.
+- A plugin window that was closed or replaced no longer picks up requests meant for the newer one.
+- The panel looks and works the same; the foundation's other fixes in this release (file browser, dashboard and setup wizard) are for parts Organizer does not use.
+
 ## 0.19.0 (2026-12-10)
 
 **Please test**
