@@ -52,7 +52,7 @@ Os nomes de menu acima são os do OrcaSlicer em inglês.
 |---|---|
 | OrcaSlicer | 2.5 ou mais novo (o primeiro com plugins em Python) |
 | WebView do sistema | macOS 14.5 ou mais novo (WebKit 17.5), Windows WebView2, Linux WebKitGTK 2.44 ou mais novo |
-| Pacotes Python | `numpy` e `pillow`, instalados pelo OrcaSlicer na primeira instalação |
+| Pacotes Python | `numpy` 2.x e `pillow` 11 a 13, instalados pelo OrcaSlicer na primeira instalação |
 | Projeto | 3MF em milímetros |
 
 ## 🧰 Recursos

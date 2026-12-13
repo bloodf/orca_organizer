@@ -50,7 +50,7 @@ From a file:
 |---|---|
 | OrcaSlicer | 2.5 or later (the first with the Python plugin system) |
 | System WebView | macOS 14.5 or later (WebKit 17.5), Windows WebView2, Linux WebKitGTK 2.44 or later |
-| Python packages | `numpy` and `pillow`, installed by OrcaSlicer on first install |
+| Python packages | `numpy` 2.x and `pillow` 11 to 13, installed by OrcaSlicer on first install |
 | Project | 3MF in millimetres |
 
 ## 🧰 Features

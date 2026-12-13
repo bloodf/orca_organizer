@@ -25,12 +25,12 @@ jobs:
       - name: Imports at load
         run: python3 tests/test_imports.py
       - name: Arrangement tests
-        run: uv run --python 3.12 --with numpy --with pillow python tests/test_shape_arrange.py
+        run: uv run --python 3.12 --with "numpy>=2,<3" --with "pillow>=11,<14" python tests/test_shape_arrange.py
       - name: Packing geometry tests (exact polygons)
-        run: uv run --python 3.12 --with numpy --with pillow python tests/test_packing.py
+        run: uv run --python 3.12 --with "numpy>=2,<3" --with "pillow>=11,<14" python tests/test_packing.py
       - name: Plugin tests
-        run: uv run --python 3.12 --with numpy --with pillow python tests/test_plugin.py
+        run: uv run --python 3.12 --with "numpy>=2,<3" --with "pillow>=11,<14" python tests/test_plugin.py
       - name: Data folder guard (a checkout is never taken for OrcaSlicer's data folder)
-        run: uv run --python 3.12 --with numpy --with pillow python tests/test_data_dir_guard.py
+        run: uv run --python 3.12 --with "numpy>=2,<3" --with "pillow>=11,<14" python tests/test_data_dir_guard.py
       - name: Panel tests (embedded page, English parity, Vue components)
-        run: uv run --python 3.12 --with numpy --with pillow python tests/test_panel_js.py
+        run: uv run --python 3.12 --with "numpy>=2,<3" --with "pillow>=11,<14" python tests/test_panel_js.py

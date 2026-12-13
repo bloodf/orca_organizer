@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy", "pillow"]
+# dependencies = ["numpy>=2,<3", "pillow>=11,<14"]
 #
 # [tool.orcaslicer.plugin]
 # name = "Shape-Aware Arrange"

@@ -2094,7 +2094,19 @@ def test_the_plugin_version_constant_is_the_metadata_version():
     assert sa.VERSION == header
 
 
+def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
+    """OrcaSlicer installs what the metadata block asks for; CI and the release job must test exactly that."""
+    root = Path(t.sa.__file__).parent
+    deps = json.loads(re.search(r"^# dependencies = (\[.*\])$", (root / "shape_arrange.py").read_text(encoding="utf-8"), re.M).group(1))
+    assert len(deps) == 2 and all(re.fullmatch(r"[a-z]+>=[\d.]+,<[\d.]+", d) for d in deps), deps
+    for workflow in ("ci.yml", "release.yml"):
+        text = (root / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        runs = [line for line in text.splitlines() if "uv run" in line]
+        assert runs and all(all(f'--with "{d}"' in line for d in deps) for line in runs), (workflow, runs)
+
+
 if __name__ == "__main__":
+    test_dependencies_are_ranged_and_ci_tests_the_same_ranges()
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
     test_fill_takes_a_copy_limit_from_the_page()
