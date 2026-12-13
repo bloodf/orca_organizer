@@ -823,17 +823,17 @@ def test_reloaded_tab_recovers_state_and_unload_stops_posts():
         page.on_message({"action": "hello"})  # the user reloaded the tab mid-run
         sync = log["page_posts"][-1][0]
         assert sync["sync"] and sync["job"] == job.id and sync["busy"] and "reading project" in sync["text"], sync
-        page.on_unload()  # plugin disabled: the tab goes away, the worker keeps going
+        page.on_unload()  # plugin disabled or reloaded (OrcaSlicer calls on_unload only then): the run ends
         n = len(log["page_posts"])
         release.set()
         join(job)
         sa._session.post(text="x")
         assert len(log["page_posts"]) == n, "an unloaded tab received a post"
-        page2 = page_of(sa, log)  # enabled again: tab rebuilt, asks for state
+        assert job.state == "cancelled" and not opened and outputs(tmp) == [], (job.state, outputs(tmp))
+        page2 = page_of(sa, log)  # enabled again: the tab is rebuilt, asks for state
         page2.get_ui()
-        page2.on_message({"action": "hello"})  # recovery: saved, not launched
-        assert job.state == "done" and not opened and len(outputs(tmp)) == 1
-        assert log["page_posts"][-1][0]["path"] == str(outputs(tmp)[0])
+        page2.on_message({"action": "hello"})
+        assert log["page_posts"][-1][0]["job"] == job.id and not log["page_posts"][-1][0]["busy"]
 
 
 def test_context_reports_stale_runs_and_empty_projects():

@@ -194,9 +194,11 @@ Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
   OrcaSlicer's WebView. Its layout uses CSS container queries and `color-mix()`
   and an embedded Manrope font; how the macOS, Windows and Linux WebViews draw
   them was not checked.
-- Disabling or reloading the plugin during a run ends the run: its state
-  lives in the plugin process. The project snapshot stays in the plugin's
-  storage folder and earlier copies are untouched.
+- Disabling or reloading the plugin during a run cancels it: the worker
+  stops at its next step and leaves no arranged copy. Earlier copies are
+  untouched. A host without the Pages capability gives the plugin no unload
+  hook, so there a run keeps going in the background and its copy lands in
+  the storage folder with no panel to show it.
 - Saving the arranged copy runs on OrcaSlicer's UI thread, so a very large
   project can pause the window briefly while it is written.
 - On Windows the arranged copy may open in a second OrcaSlicer window unless

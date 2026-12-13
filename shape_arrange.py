@@ -5422,6 +5422,12 @@ if orca is not None:
                 _mesh_join()
 
             def on_unload(self):
+                # OrcaSlicer calls this only when the plugin is disabled, reloaded or removed. A Python thread
+                # cannot be stopped from outside and the next load has a new session, so a run ends here: the
+                # worker stops at its next checkpoint and a saved copy nobody was shown is removed.
+                job = _session.job
+                if job is not None and job.active:
+                    job.cancel()
                 _session.detach(_page_sink)
                 _page_sink.unbind()
                 _mesh_leave()
