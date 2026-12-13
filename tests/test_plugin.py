@@ -1199,9 +1199,11 @@ def test_result_message_is_structured_and_open_wording_is_neutral():
         assert msg["code"] == "done" and msg["open"] == "asked" and msg["placed"] > 0 and msg["added"] == 0
         assert msg["keep"] is False and msg["unplaced"] == [] and msg["tower"] in (True, False)
         low = final["text"].lower()
-        assert "orcaslicer was asked to open this copy" in low
-        for claim in ("saved your project", "replaces", "new window", "project is saved", "unsaved"):
-            assert claim not in low, claim  # what Orca does with its open project is not known
+        # OrcaSlicer 2.5.3 sends a project opened from outside to a new window unless single-instance mode is on
+        # (GUI_App::MacOpenFiles, InstanceCheck.cpp): the panel says so. What it does with the open project is not said.
+        assert "orcaslicer was asked to open this copy, in a new window unless single-instance mode is on" in low
+        for claim in ("saved your project", "replaces", "project is saved", "unsaved"):
+            assert claim not in low, claim
         panel.on_message({"action": "open", "job": sa._session.job.id})
         again = log["posts"][-1]
         assert again["msg"]["code"] == "done" and again["msg"]["open"] == "asked" and again["path"] == final["path"]
@@ -1212,7 +1214,7 @@ def test_result_message_is_structured_and_open_wording_is_neutral():
         sa._open_in_orca = lambda p: True
         log["dirty"] = True
         panel.on_message({"action": "open", "job": sa._session.job.id})
-        assert log["posts"][-1]["msg"]["open"] == "dirty" and "has unsaved changes" in log["posts"][-1]["text"]
+        assert log["posts"][-1]["msg"]["open"] == "dirty" and "If the copy did not open" in log["posts"][-1]["text"]
 
 
 def test_start_error_is_explained_for_the_page():

@@ -146,8 +146,8 @@ export function es(num: Num, plural: Plural): Strings {
     },
     checkTitle: 'Revisa antes de imprimir',
     open_: {
-      asked: 'Se pidió a OrcaSlicer que abriera esta copia.',
-      dirty: 'OrcaSlicer tiene cambios sin guardar: guárdalos o descártalos y luego abre la copia.',
+      asked: 'Se pidió a OrcaSlicer que abriera esta copia, en una ventana nueva salvo que el modo de instancia única esté activado.',
+      dirty: 'Si la copia no se abrió, guarda o descarta tus cambios en OrcaSlicer y luego ábrela a mano.',
       later: 'Terminó con el panel cerrado. La copia aún no se ha abierto.',
       failed: 'No se pudo abrir automáticamente. Abre el archivo manualmente.',
       none: 'No se encontró OrcaSlicer para abrir la copia. Abre el archivo manualmente.',

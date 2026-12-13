@@ -19,6 +19,7 @@
 - Command line: `--auto` together with `--step` or `--res` is now refused instead of silently ignoring them, and a malformed `--bed` gives a usage error instead of a traceback. (ORG-017)
 - Maintenance: the tests now keep each Python module under Orca Cloud's 150 kB review limit, the release job runs every CI test, the privacy check also scans images, the page and plugin versions must match, every progress phase and job message has a translation in every language, and the docs match what the plugin does. (ORG-005, ORG-012, ORG-013, ORG-015, ORG-016)
 - A plate locked in OrcaSlicer is no longer arranged or filled. Organizer now says the plate is locked and to unlock it first, as OrcaSlicer's own Arrange does. (ORG-006)
+- After a run, the panel now says that the copy opens in a new OrcaSlicer window unless single-instance mode is on, which is OrcaSlicer's default on every system. When the open project has unsaved changes, it says how to open the copy by hand if it did not open, instead of saying the copy is not open. (ORG-003)
 
 ## 0.19.1 (2026-12-11)
 

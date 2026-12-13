@@ -182,9 +182,9 @@ Brims, supports and skirts are not included in the footprint. The prime tower's 
 </details>
 
 <details>
-<summary>On Windows the arranged copy opened in a second OrcaSlicer window.</summary>
+<summary>The arranged copy opened in a second OrcaSlicer window.</summary>
 
-That happens unless single-instance mode is on. If no launcher is found, the panel shows the file path so you can open it by hand.
+That is OrcaSlicer's default on macOS, Windows and Linux: a project opened from outside goes to a new window unless single-instance mode is on (Preferences). Your original project stays open, unchanged, in the first window. OrcaSlicer offers plugins no way to load a project into the current window yet. If no launcher is found, the panel shows the file path so you can open it by hand.
 </details>
 
 <details>

@@ -152,8 +152,8 @@ export function de(num: Num, plural: Plural): Strings {
     },
     checkTitle: 'Vor dem Drucken prüfen',
     open_: {
-      asked: 'OrcaSlicer wurde gebeten, diese Kopie zu öffnen.',
-      dirty: 'OrcaSlicer hat ungespeicherte Änderungen: Speichern oder verwerfen Sie sie und öffnen Sie dann die Kopie.',
+      asked: 'OrcaSlicer wurde gebeten, diese Kopie in einem neuen Fenster zu öffnen, sofern der Einzelinstanzmodus nicht aktiv ist.',
+      dirty: 'Falls sich die Kopie nicht geöffnet hat, speichern oder verwerfen Sie Ihre Änderungen in OrcaSlicer und öffnen Sie sie dann von Hand.',
       later: 'Fertig geworden, während das Panel geschlossen war. Die Kopie ist noch nicht geöffnet.',
       failed: 'Automatisches Öffnen ist fehlgeschlagen. Öffnen Sie die Datei von Hand.',
       none: 'OrcaSlicer wurde zum Öffnen nicht gefunden. Öffnen Sie die Datei von Hand.',

@@ -164,8 +164,8 @@ function en(num: Num) {
     },
     checkTitle: 'Check before printing',
     open_: {
-      asked: 'OrcaSlicer was asked to open this copy.',
-      dirty: 'OrcaSlicer has unsaved changes: save or discard them, then open the copy.',
+      asked: 'OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.',
+      dirty: 'If the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.',
       later: 'Finished while the panel was closed. The copy is not open yet.',
       failed: 'Could not open it automatically. Open the file by hand.',
       none: 'Could not find OrcaSlicer to open it. Open the file by hand.',
@@ -329,8 +329,8 @@ function ptBR(num: Num): Strings {
     },
     checkTitle: 'Confira antes de imprimir',
     open_: {
-      asked: 'O OrcaSlicer recebeu o pedido para abrir esta cópia.',
-      dirty: 'O OrcaSlicer tem alterações não salvas: salve ou descarte e depois abra a cópia.',
+      asked: 'O OrcaSlicer recebeu o pedido para abrir esta cópia em uma nova janela, a menos que o modo de instância única esteja ativado.',
+      dirty: 'Se a cópia não abriu, salve ou descarte as suas alterações no OrcaSlicer e depois abra-a manualmente.',
       later: 'Concluído com o painel fechado. A cópia ainda não foi aberta.',
       failed: 'Não foi possível abrir automaticamente. Abra o arquivo manualmente.',
       none: 'Não foi possível encontrar o OrcaSlicer para abrir a cópia. Abra o arquivo manualmente.',

@@ -375,7 +375,7 @@ describe('result', () => {
     expect(panel.status().split('\n')[0]).toBe('Placed 1 object.'); // the card names the project and the plate
     expect(panel.status()).toMatch(/Filled the plate with 1 extra copy \(block ×1\)\./);
     // Was it opened? One line under the buttons says the plugin already asked, so the button is the second try.
-    expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy.');
+    expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('pending'); // asked, not known to be open: never "ok"
     expect(panel.text('[data-test="saved-open"]')).toBe('Open again');
     expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(true); // asked: Open is no longer the step to do
@@ -411,7 +411,7 @@ describe('result', () => {
     expect(panel.text('#open-status')).toBe('Finished while the panel was closed. The copy is not open yet.');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();
     await result('dirty');
-    expect(panel.text('#open-status')).toBe('OrcaSlicer has unsaved changes: save or discard them, then open the copy.');
+    expect(panel.text('#open-status')).toBe('If the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('warn');
     expect(panel.text('[data-test="saved-open"]')).toBe('Open in OrcaSlicer');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();

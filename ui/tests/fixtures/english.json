@@ -1333,7 +1333,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 2 objects.\nFilled the plate with 300 extra copies (a ×150, b ×150).\nStopped at the 300-copy limit.\nKept an estimated prime tower area free, brim included. Its real size is only known after slicing: check it in Orca.\nPrint sequence is By object: kept 20 mm XY clearance between parts. Orca still checks height and print order.\nRotation was off: every part kept its orientation.\nDid not fit (moved above the plate): c, d\nOrcaSlicer was asked to open this copy.",
+   "text": "Placed 2 objects.\nFilled the plate with 300 extra copies (a ×150, b ×150).\nStopped at the 300-copy limit.\nKept an estimated prime tower area free, brim included. Its real size is only known after slicing: check it in Orca.\nPrint sequence is By object: kept 20 mm XY clearance between parts. Orca still checks height and print order.\nRotation was off: every part kept its orientation.\nDid not fit (moved above the plate): c, d\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1361,7 +1361,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 2 objects.\nFilled the plate with 300 extra copies (a ×150, b ×150).\nStopped at the 300-copy limit.\nKept an estimated prime tower area free, brim included. Its real size is only known after slicing: check it in Orca.\nPrint sequence is By object: kept 20 mm XY clearance between parts. Orca still checks height and print order.\nRotation was off: every part kept its orientation.\nDid not fit (moved above the plate): c, d\nOrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+   "text": "Placed 2 objects.\nFilled the plate with 300 extra copies (a ×150, b ×150).\nStopped at the 300-copy limit.\nKept an estimated prime tower area free, brim included. Its real size is only known after slicing: check it in Orca.\nPrint sequence is By object: kept 20 mm XY clearance between parts. Orca still checks height and print order.\nRotation was off: every part kept its orientation.\nDid not fit (moved above the plate): c, d\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1467,7 +1467,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 1 object.\nOrcaSlicer was asked to open this copy.",
+   "text": "Placed 1 object.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1489,7 +1489,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 1 object.\nOrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+   "text": "Placed 1 object.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1579,7 +1579,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 5 objects.\nFilled the plate with 1 extra copy (block ×1).\nPrint sequence is By object: kept 12.5 mm XY clearance between parts. Orca still checks height and print order.\nOrcaSlicer was asked to open this copy.",
+   "text": "Placed 5 objects.\nFilled the plate with 1 extra copy (block ×1).\nPrint sequence is By object: kept 12.5 mm XY clearance between parts. Orca still checks height and print order.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1603,7 +1603,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 5 objects.\nFilled the plate with 1 extra copy (block ×1).\nPrint sequence is By object: kept 12.5 mm XY clearance between parts. Orca still checks height and print order.\nOrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+   "text": "Placed 5 objects.\nFilled the plate with 1 extra copy (block ×1).\nPrint sequence is By object: kept 12.5 mm XY clearance between parts. Orca still checks height and print order.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1697,7 +1697,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nOrcaSlicer was asked to open this copy.",
+   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1719,7 +1719,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nOrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1809,7 +1809,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 1 object.\nFilled the plate with 12 extra copies (block ×12).\nStopped at the 12-copy limit.\nOrcaSlicer was asked to open this copy.",
+   "text": "Placed 1 object.\nFilled the plate with 12 extra copies (block ×12).\nStopped at the 12-copy limit.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1833,7 +1833,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 1 object.\nFilled the plate with 12 extra copies (block ×12).\nStopped at the 12-copy limit.\nOrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+   "text": "Placed 1 object.\nFilled the plate with 12 extra copies (block ×12).\nStopped at the 12-copy limit.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {

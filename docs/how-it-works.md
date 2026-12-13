@@ -205,6 +205,10 @@ Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
   export, which runs on its UI thread, so a very large project can pause the
   window briefly when a run starts. The arranged copy is written in the
   background.
-- On Windows the arranged copy may open in a second OrcaSlicer window unless
-  single-instance mode is on. If no launcher is found, the panel shows the
+- The arranged copy opens in a new OrcaSlicer window on macOS, Windows and
+  Linux unless single-instance mode is on (OrcaSlicer's default is off). The
+  host offers plugins no call to load a project into the current window, so
+  the plugin asks the OS to open the file. When the current window has
+  unsaved changes the panel says how to open the copy by hand if it did not
+  open. If no launcher is found, the panel shows the
   file path to open by hand.

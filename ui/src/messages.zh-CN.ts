@@ -126,8 +126,8 @@ export function zhCN(num: Num): Strings {
     },
     checkTitle: '打印前请检查',
     open_: {
-      asked: '已请求 OrcaSlicer 打开此副本。',
-      dirty: 'OrcaSlicer 有未保存的更改：请先保存或放弃，然后再打开该副本。',
+      asked: '已请求 OrcaSlicer 打开此副本；除非已开启单实例模式，否则会在新窗口中打开。',
+      dirty: '如果副本没有打开，请在 OrcaSlicer 中保存或放弃更改，然后手动打开它。',
       later: '任务在面板关闭期间完成。该副本尚未打开。',
       failed: '无法自动打开。请手动打开文件。',
       none: '未找到用于打开的 OrcaSlicer。请手动打开文件。',

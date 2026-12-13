@@ -4566,8 +4566,8 @@ def failure_text(action: str, label: str, cause: dict, detail: str) -> str:
 
 
 OPEN_EN = {  # what happens after the copy is saved. Neutral: what Orca does with its open project is not known
-    "asked": "OrcaSlicer was asked to open this copy.",
-    "dirty": "OrcaSlicer has unsaved changes: save or discard them, then open the copy.",
+    "asked": "OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
+    "dirty": "If the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
     "later": "Finished while the panel was closed. The copy is not open yet.",
     "failed": "Could not open it automatically. Open the file by hand.",  # the error itself goes to the Orca log
     "none": "Could not find OrcaSlicer to open it. Open the file by hand.",

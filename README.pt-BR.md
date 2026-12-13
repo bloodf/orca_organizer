@@ -184,9 +184,9 @@ Brim, suportes e skirt não entram no contorno. A área da torre de limpeza fica
 </details>
 
 <details>
-<summary>No Windows a cópia arrumada abriu em uma segunda janela do OrcaSlicer.</summary>
+<summary>A cópia arrumada abriu em uma segunda janela do OrcaSlicer.</summary>
 
-Isso acontece quando o modo de instância única está desligado. Se nenhum executável for encontrado, o painel mostra o caminho do arquivo para você abrir à mão.
+É o padrão do OrcaSlicer no macOS, Windows e Linux: um projeto aberto de fora vai para uma nova janela, a menos que o modo de instância única esteja ligado (Preferências). O seu projeto original continua aberto, sem mudanças, na primeira janela. O OrcaSlicer ainda não oferece aos plugins um jeito de carregar um projeto na janela atual. Se nenhum executável for encontrado, o painel mostra o caminho do arquivo para você abrir à mão.
 </details>
 
 <details>

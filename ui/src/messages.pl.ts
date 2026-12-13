@@ -163,8 +163,8 @@ export function pl(num: Num, _plural: Plural): Strings {
     },
     checkTitle: 'Sprawdź przed drukiem',
     open_: {
-      asked: 'Poproszono OrcaSlicer o otwarcie tej kopii.',
-      dirty: 'OrcaSlicer ma niezapisane zmiany: zapisz je lub odrzuć, a potem otwórz kopię.',
+      asked: 'Poproszono OrcaSlicer o otwarcie tej kopii w nowym oknie, chyba że włączony jest tryb jednej instancji.',
+      dirty: 'Jeśli kopia się nie otworzyła, zapisz lub odrzuć zmiany w OrcaSlicer, a potem otwórz ją ręcznie.',
       later: 'Zakończono, gdy panel był zamknięty. Kopia nie jest jeszcze otwarta.',
       failed: 'Nie udało się otworzyć automatycznie. Otwórz plik ręcznie.',
       none: 'Nie znaleziono OrcaSlicer, aby otworzyć kopię. Otwórz plik ręcznie.',
