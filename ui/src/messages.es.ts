@@ -1,6 +1,7 @@
 // Spanish. Terms follow OrcaSlicer's own Spanish translation: cama (plate and bed), objeto, organizar, llenar,
 // separación, torre de purga, borde de adherencia, falda, soportes, secuencia de impresión "Por objeto", laminar.
 // Neutral wording for Spain and Latin America: informal imperative, no regional verbs.
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 export function es(num: Num, plural: Plural): Strings {
@@ -154,6 +155,20 @@ export function es(num: Num, plural: Plural): Strings {
     },
     copied: 'Ruta copiada.',
     close: 'Cerrar',
+    savedTitle: 'Copias guardadas',
+    savedMeta: (a) => num(a.count) + ' ' + plural(a.count, 'copia', 'copias') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Cada copia organizada se queda en la carpeta del plugin hasta que la eliminas. Aquí puedes eliminar las copias de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + '; tus proyectos, las copias más recientes y la copia abierta en OrcaSlicer nunca se eliminan.',
+    savedRemove: (a) => 'Eliminar copias de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Ninguna copia tiene más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + '.',
+    savedConfirmTitle: '¿Eliminar copias antiguas?',
+    savedConfirmText: (a) =>
+      'Se eliminarán ' + num(a.old) + ' ' + plural(a.old, 'copia', 'copias') + ' de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + ' (' + num(megabytes(a.bytes)) + ' MB) de la carpeta del plugin. No se pueden recuperar.',
+    savedConfirm: 'Eliminar',
+    savedKeep: 'Conservarlas',
+    savedRemoved: (a) => plural(a.count, 'Se eliminó ', 'Se eliminaron ') + num(a.count) + ' ' + plural(a.count, 'copia', 'copias') + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => plural(a.failed, 'No se pudo eliminar ', 'No se pudieron eliminar ') + num(a.failed) + ' ' + plural(a.failed, 'copia', 'copias') + '. Ciérralas en otros programas y vuelve a intentarlo.',
+    savedNothing: 'No se eliminó nada.',
     notifications: 'Notificaciones',
     copyFail: 'No se pudo copiar automáticamente. La ruta está seleccionada: usa Ctrl+C (⌘C en Mac).',
     req: 'Requisitos',

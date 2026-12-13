@@ -105,8 +105,10 @@ started, also after OrcaSlicer restarts (`settings.json` in the plugin's
 storage folder).
 
 Each run is saved as `<project>-arranged-<date>-<time>-<id>.3mf` in the
-plugin's storage folder, so earlier results stay. The plugin does not delete
-them; remove old ones by hand when you no longer need them. A run that fails
+plugin's storage folder, so earlier results stay. The plugin never deletes
+one by itself. **Saved copies** under the controls shows how many there are
+and their size, and **Remove copies older than 7 days** removes those after
+a confirmation, never the copy open in OrcaSlicer or the last run's. A run that fails
 keeps its project snapshot in `jobs/<id>/` of that folder for diagnosis; the
 plugin keeps the 10 newest of those and removes any older than 30 days when
 the next run starts.

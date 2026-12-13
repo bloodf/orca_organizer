@@ -87,6 +87,25 @@ export interface HostMessage {
   prefs?: Prefs | null;
   /** What Arrange and Fill need (shape_arrange.py `requirements()`); a missing one turns both off. */
   requirements?: Requirement[] | null;
+  /** The arranged copies in the plugin's folder (shape_arrange.py `_Session.copies`); null while the folder is unknown. */
+  copies?: Copies | null;
+  /** The answer to remove_copies. */
+  removed?: Removed;
+}
+
+export interface Copies {
+  count: number;
+  bytes: number;
+  /** Copies older than `days`, which the page offers to remove (never the open one or the last run's). */
+  old: number;
+  old_bytes: number;
+  days: number;
+}
+
+export interface Removed {
+  count: number;
+  bytes: number;
+  failed: number;
 }
 
 export interface Requirement {
@@ -113,6 +132,7 @@ export type OutMessage =
   | { action: 'hello' }
   | { action: 'poll' }
   | { action: 'recheck' }
+  | { action: 'remove_copies' }
   | { action: 'arrange' | 'fill'; spacing: number; rotation: Rotation; copies?: number }
   | { action: 'cancel' | 'open' | 'finish'; job: string | null };
 

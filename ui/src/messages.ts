@@ -3,6 +3,7 @@
 // (`text`); these tables are what the page shows when the structured `msg` is present.
 // tests/english-parity.test.ts keeps the English entries equal to what Python produces; tests/messages.test.ts keeps
 // every language complete (same keys, same arguments used, nothing left in English).
+import { megabytes } from './size';
 import { de } from './messages.de';
 import { es } from './messages.es';
 import { pl } from './messages.pl';
@@ -172,6 +173,20 @@ function en(num: Num) {
     } as Record<string, string>,
     copied: 'Path copied.',
     close: 'Close',
+    savedTitle: 'Saved copies',
+    savedMeta: (a: { count: number; bytes: number }) => num(a.count) + ' ' + one(a.count, 'copy', 'copies') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a: { days: number }) =>
+      "Every arranged copy stays in the plugin's folder until you remove it. Copies older than " + num(a.days) + ' ' + one(a.days, 'day', 'days') + ' can be removed here; your projects, newer copies and the copy open in OrcaSlicer are never removed.',
+    savedRemove: (a: { old: number; days: number }) => 'Remove copies older than ' + num(a.days) + ' ' + one(a.days, 'day', 'days') + ' (' + num(a.old) + ')',
+    savedNone: (a: { days: number }) => 'No copy is older than ' + num(a.days) + ' ' + one(a.days, 'day', 'days') + '.',
+    savedConfirmTitle: 'Remove old copies?',
+    savedConfirmText: (a: { old: number; bytes: number; days: number }) =>
+      'This removes ' + num(a.old) + ' ' + one(a.old, 'copy', 'copies') + ' older than ' + num(a.days) + ' ' + one(a.days, 'day', 'days') + ' (' + num(megabytes(a.bytes)) + " MB) from the plugin's folder. They cannot be restored.",
+    savedConfirm: 'Remove',
+    savedKeep: 'Keep them',
+    savedRemoved: (a: { count: number; bytes: number }) => 'Removed ' + num(a.count) + ' ' + one(a.count, 'copy', 'copies') + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a: { failed: number }) => num(a.failed) + ' ' + one(a.failed, 'copy', 'copies') + ' could not be removed. Close ' + one(a.failed, 'it', 'them') + ' in other programs and try again.',
+    savedNothing: 'Nothing was removed.',
     notifications: 'Notifications',
     copyFail: 'Could not copy automatically. The path is selected: press Ctrl+C (⌘C on Mac).',
     req: 'Requirements',
@@ -291,7 +306,7 @@ function ptBR(num: Num): Strings {
         'A placa ' + a.plate + ' não existe: o projeto tem ' + a.plates + ' ' + one(a.plates, 'placa', 'placas') + '.',
         'Selecione uma das placas existentes e tente novamente.',
       ],
-      plate_locked: (a: { plate: number }): Cause => ['A placa ' + a.plate + ' está travada no OrcaSlicer.', 'Destrave a placa no OrcaSlicer e tente de novo.'],
+      plate_locked: (a: { plate: number }): Cause => ['A placa ' + a.plate + ' está travada no OrcaSlicer.', 'Destrave a placa no OrcaSlicer e tente novamente.'],
       plate_empty: (a: { plate: number }): Cause => ['A placa ' + a.plate + ' não tem objetos imprimíveis.', 'Selecione outra placa ou adicione peças a esta.'],
       bed_small: (a: { res: number }): Cause => [
         'A mesa é menor que a grade de ' + num(a.res) + ' mm usada para posicionar as peças.',
@@ -337,6 +352,20 @@ function ptBR(num: Num): Strings {
     },
     copied: 'Caminho copiado.',
     close: 'Fechar',
+    savedTitle: 'Cópias salvas',
+    savedMeta: (a) => num(a.count) + ' ' + one(a.count, 'cópia', 'cópias') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Cada cópia arrumada fica na pasta do plugin até você removê-la. Aqui dá para remover as cópias com mais de ' + num(a.days) + ' ' + one(a.days, 'dia', 'dias') + '; seus projetos, as cópias mais novas e a cópia aberta no OrcaSlicer nunca são removidos.',
+    savedRemove: (a) => 'Remover cópias com mais de ' + num(a.days) + ' ' + one(a.days, 'dia', 'dias') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Nenhuma cópia tem mais de ' + num(a.days) + ' ' + one(a.days, 'dia', 'dias') + '.',
+    savedConfirmTitle: 'Remover cópias antigas?',
+    savedConfirmText: (a) =>
+      'Isto remove ' + num(a.old) + ' ' + one(a.old, 'cópia', 'cópias') + ' com mais de ' + num(a.days) + ' ' + one(a.days, 'dia', 'dias') + ' (' + num(megabytes(a.bytes)) + ' MB) da pasta do plugin. Não é possível recuperá-las.',
+    savedConfirm: 'Remover',
+    savedKeep: 'Manter',
+    savedRemoved: (a) => num(a.count) + ' ' + one(a.count, 'cópia removida', 'cópias removidas') + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => num(a.failed) + ' ' + one(a.failed, 'cópia não pôde', 'cópias não puderam') + ' ser removida' + one(a.failed, '', 's') + '. Feche-a' + one(a.failed, '', 's') + ' em outros programas e tente novamente.',
+    savedNothing: 'Nada foi removido.',
     notifications: 'Notificações',
     copyFail: 'Não foi possível copiar automaticamente. O caminho está selecionado: pressione Ctrl+C (⌘C no Mac).',
     req: 'Requisitos',

@@ -1,6 +1,7 @@
 // German, formal (Sie). Terms follow OrcaSlicer's own German translation: Platte, Druckbett, Objekt, Teil, Anordnen,
 // Füllen, Abstand, Drehung, Ausrichtung, Reinigungsturm, Rand (brim), Umrandung (skirt), Stützen,
 // Druckreihenfolge "Nach Objekt", Slicen, Drucker-Einstellungen.
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 export function de(num: Num, plural: Plural): Strings {
@@ -160,6 +161,20 @@ export function de(num: Num, plural: Plural): Strings {
     },
     copied: 'Pfad kopiert.',
     close: 'Schließen',
+    savedTitle: 'Gespeicherte Kopien',
+    savedMeta: (a) => num(a.count) + ' ' + plural(a.count, 'Kopie', 'Kopien') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Jede angeordnete Kopie bleibt im Ordner des Plugins, bis Sie sie entfernen. Hier lassen sich Kopien entfernen, die älter als ' + num(a.days) + ' ' + plural(a.days, 'Tag', 'Tage') + ' sind; Ihre Projekte, neuere Kopien und die in OrcaSlicer geöffnete Kopie werden nie entfernt.',
+    savedRemove: (a) => 'Kopien älter als ' + num(a.days) + ' ' + plural(a.days, 'Tag', 'Tage') + ' entfernen (' + num(a.old) + ')',
+    savedNone: (a) => 'Keine Kopie ist älter als ' + num(a.days) + ' ' + plural(a.days, 'Tag', 'Tage') + '.',
+    savedConfirmTitle: 'Alte Kopien entfernen?',
+    savedConfirmText: (a) =>
+      'Damit werden ' + num(a.old) + ' ' + plural(a.old, 'Kopie', 'Kopien') + ', älter als ' + num(a.days) + ' ' + plural(a.days, 'Tag', 'Tage') + ' (' + num(megabytes(a.bytes)) + ' MB), aus dem Ordner des Plugins entfernt. Sie lassen sich nicht wiederherstellen.',
+    savedConfirm: 'Entfernen',
+    savedKeep: 'Behalten',
+    savedRemoved: (a) => num(a.count) + ' ' + plural(a.count, 'Kopie', 'Kopien') + ' entfernt (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => num(a.failed) + ' ' + plural(a.failed, 'Kopie konnte', 'Kopien konnten') + ' nicht entfernt werden. Schließen Sie sie in anderen Programmen und versuchen Sie es noch einmal.',
+    savedNothing: 'Es wurde nichts entfernt.',
     notifications: 'Benachrichtigungen',
     copyFail: 'Automatisches Kopieren nicht möglich. Der Pfad ist markiert: Drücken Sie Strg+C (⌘C auf dem Mac).',
     req: 'Voraussetzungen',

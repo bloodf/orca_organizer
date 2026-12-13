@@ -2,6 +2,7 @@
 // 热床 (bed), 对象, 零件, 自动摆放 (arrange), 铺满 (fill with copies; 填充 is infill), 副本, 间距, 旋转, 朝向, 擦拭塔,
 // Brim (kept as is by Orca), 裙边, 支撑, 打印顺序“逐件”, 切片, 打印机设置, 挤出机避让半径, 插件.
 // Chinese has no plural: counts take the measure word 个.
+import { megabytes } from './size';
 import type { Cause, Num, Strings } from './messages';
 
 export function zhCN(num: Num): Strings {
@@ -134,6 +135,20 @@ export function zhCN(num: Num): Strings {
     },
     copied: '路径已复制。',
     close: '关闭',
+    savedTitle: '已保存的副本',
+    savedMeta: (a) => num(a.count) + ' 个副本，' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      '每个排列好的副本都会保存在插件文件夹中，直到你删除它。这里可以删除超过 ' + num(a.days) + ' 天的副本；你的项目、较新的副本以及在 OrcaSlicer 中打开的副本永远不会被删除。',
+    savedRemove: (a) => '删除超过 ' + num(a.days) + ' 天的副本（' + num(a.old) + '）',
+    savedNone: (a) => '没有超过 ' + num(a.days) + ' 天的副本。',
+    savedConfirmTitle: '删除旧副本？',
+    savedConfirmText: (a) =>
+      '将从插件文件夹中删除 ' + num(a.old) + ' 个超过 ' + num(a.days) + ' 天的副本（' + num(megabytes(a.bytes)) + ' MB），删除后无法恢复。',
+    savedConfirm: '删除',
+    savedKeep: '保留',
+    savedRemoved: (a) => '已删除 ' + num(a.count) + ' 个副本（' + num(megabytes(a.bytes)) + ' MB）。',
+    savedFailed: (a) => '有 ' + num(a.failed) + ' 个副本无法删除。请在其他程序中关闭它们，然后重试。',
+    savedNothing: '没有删除任何副本。',
     notifications: '通知',
     copyFail: '无法自动复制。路径已选中：请按 Ctrl+C（Mac 上按 ⌘C）。',
     req: '依赖项',

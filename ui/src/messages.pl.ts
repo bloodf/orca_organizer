@@ -3,6 +3,7 @@
 // brim, skirt, podpory, kolejność drukowania „Według obiektu”, cięcie (slicing), ustawienia drukarki.
 // Polish has three integer plural forms (1 plik, 2 pliki, 5 plików), so this table uses its own three-form rule
 // (CLDR, Intl.PluralRules) instead of the shared one/other `plural`.
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 const rules = new Intl.PluralRules('pl-PL');
@@ -171,6 +172,20 @@ export function pl(num: Num, _plural: Plural): Strings {
     },
     copied: 'Skopiowano ścieżkę.',
     close: 'Zamknij',
+    savedTitle: 'Zapisane kopie',
+    savedMeta: (a) => num(a.count) + ' ' + p(a.count, 'kopia', 'kopie', 'kopii') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Każda rozmieszczona kopia zostaje w folderze wtyczki, dopóki jej nie usuniesz. Tutaj możesz usunąć kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + '; twoje projekty, nowsze kopie i kopia otwarta w OrcaSlicer nigdy nie są usuwane.',
+    savedRemove: (a) => 'Usuń kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Żadna kopia nie jest starsza niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + '.',
+    savedConfirmTitle: 'Usunąć stare kopie?',
+    savedConfirmText: (a) =>
+      'Z folderu wtyczki zostaną usunięte kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + ': ' + num(a.old) + ' (' + num(megabytes(a.bytes)) + ' MB). Nie da się ich przywrócić.',
+    savedConfirm: 'Usuń',
+    savedKeep: 'Zachowaj',
+    savedRemoved: (a) => 'Usunięte kopie: ' + num(a.count) + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => 'Nie udało się usunąć kopii: ' + num(a.failed) + '. Zamknij je w innych programach i spróbuj jeszcze raz.',
+    savedNothing: 'Nic nie zostało usunięte.',
     notifications: 'Powiadomienia',
     copyFail: 'Nie udało się skopiować automatycznie. Ścieżka jest zaznaczona: naciśnij Ctrl+C (⌘C na Macu).',
     req: 'Wymagania',

@@ -2123,6 +2123,73 @@ def test_the_plugin_version_constant_is_the_metadata_version():
     assert sa.VERSION == header
 
 
+def test_saved_copies_are_listed_and_old_ones_removed_only_when_asked():
+    """The panel shows how many arranged copies the storage folder holds and their size, and removes the ones older
+    than COPIES_OLD_DAYS only when the page asks (the page asks after the user confirms). Nothing else is touched:
+    newer copies, the copy open in OrcaSlicer, the last run's copy, other files, and folders."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        page = page_of(sa, log)
+        page.get_ui()
+        storage = tmp / "storage"
+        storage.mkdir(exist_ok=True)
+        old = time.time() - (sa.COPIES_OLD_DAYS + 1) * 86400
+
+        def copy(name, size, mtime=None):
+            f = storage / name
+            f.write_bytes(b"x" * size)
+            if mtime:
+                os.utime(f, (mtime, mtime))
+            return f
+
+        a = copy("A-arranged-20261101-101010-aaaaaa.3mf", 100, old)
+        b = copy("B-arranged-20261102-101010-bbbbbb.3mf", 200, old)
+        open_now = copy("C-arranged-20261103-101010-cccccc.3mf", 400, old)  # open in OrcaSlicer: kept
+        new = copy("D-arranged-20261212-101010-dddddd.3mf", 800)
+        other = copy("notes.3mf", 1600, old)  # not the plugin's name: never counted or removed
+        (storage / "E-arranged-20261101-101010-eeeeee.3mf").mkdir()  # a folder with the name: left alone
+        log["project_path"] = str(open_now)
+        page.on_message({"action": "poll"})
+        copies = log["page_posts"][-1][0]["copies"]
+        assert copies == {"count": 4, "bytes": 1500, "old": 2, "old_bytes": 300, "days": sa.COPIES_OLD_DAYS}, copies
+        page.on_message({"action": "remove_copies"})
+        last = log["page_posts"][-1][0]
+        assert last["removed"] == {"count": 2, "bytes": 300, "failed": 0}, last
+        assert last["copies"] == {"count": 2, "bytes": 1200, "old": 0, "old_bytes": 0, "days": sa.COPIES_OLD_DAYS}
+        assert not a.exists() and not b.exists() and open_now.exists() and new.exists() and other.exists()
+        page.on_message({"action": "poll"})
+        assert "removed" not in log["page_posts"][-1][0], "a poll does not repeat the removal's outcome"
+
+        c = copy("F-arranged-20261101-101010-ffffff.3mf", 50, old)  # one that cannot be removed: counted, kept
+        real = sa.Path.unlink
+
+        def refuse(self, *args, **kw):
+            if self == c:
+                raise PermissionError("in use")
+            return real(self, *args, **kw)
+        sa.Path.unlink = refuse
+        try:
+            page.on_message({"action": "remove_copies"})
+        finally:
+            sa.Path.unlink = real
+        assert log["page_posts"][-1][0]["removed"] == {"count": 0, "bytes": 0, "failed": 1} and c.exists()
+
+
+def test_saved_copies_are_unknown_until_storage_is():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        sa._storage_dir["path"] = None
+        assert sa._session.copies() is None
+        sa._session.remove_copies()  # nothing known, nothing removed, no error
+        assert log["posts"][-1].get("removed") == {"count": 0, "bytes": 0, "failed": 0}
+
+
 def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
     """OrcaSlicer installs what the metadata block asks for; CI and the release job must test exactly that."""
     root = Path(t.sa.__file__).parent
@@ -2135,6 +2202,8 @@ def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
 
 
 if __name__ == "__main__":
+    test_saved_copies_are_listed_and_old_ones_removed_only_when_asked()
+    test_saved_copies_are_unknown_until_storage_is()
     test_dependencies_are_ranged_and_ci_tests_the_same_ranges()
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
