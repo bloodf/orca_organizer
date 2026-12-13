@@ -199,8 +199,10 @@ Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
   untouched. A host without the Pages capability gives the plugin no unload
   hook, so there a run keeps going in the background and its copy lands in
   the storage folder with no panel to show it.
-- Saving the arranged copy runs on OrcaSlicer's UI thread, so a very large
-  project can pause the window briefly while it is written.
+- The project snapshot a run starts from is taken by OrcaSlicer's own
+  export, which runs on its UI thread, so a very large project can pause the
+  window briefly when a run starts. The arranged copy is written in the
+  background.
 - On Windows the arranged copy may open in a second OrcaSlicer window unless
   single-instance mode is on. If no launcher is found, the panel shows the
   file path to open by hand.

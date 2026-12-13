@@ -119,7 +119,7 @@ The spacing is the gap between the parts' top-down outlines and is never undercu
 
 Organizer works on your computer and makes no network connection. The panel is one offline page embedded in the plugin file, and its tests load it under a content security policy that allows no connections. OrcaSlicer itself downloads `numpy` and `pillow` when the plugin is first installed.
 
-It reads the open project by asking OrcaSlicer to export a copy of it, unsaved changes included. It writes only to the plugin's storage folder: the arranged copies (`<project>-arranged-<date>-<time>-<id>.3mf`), `settings.json` with the last spacing, rotation and copy limit, and a project snapshot in `jobs/<id>/` when a run fails. It keeps the 10 newest snapshots and removes any older than 30 days.
+It reads the open project by asking OrcaSlicer to export a copy of it, unsaved changes included. It writes only to the plugin's storage folder: the arranged copies (`<project>-arranged-<date>-<time>-<id>.3mf`), `settings.json` with the last spacing, rotation and copy limit (plus a `settings.json.lock` file used while saving it), the panel icon `organizer-icon.png`, short-lived `*.tmp` files while saving, and a project snapshot in `jobs/<id>/` for each run. The snapshot of a finished or cancelled run is removed; a failed run's is kept for diagnosis. It keeps the 10 newest snapshots and removes any older than 30 days.
 
 It never modifies your original project file, never overwrites an earlier arranged copy and never deletes one. It asks for two permissions: threads, to work in the background, and launch, to ask OrcaSlicer to open the arranged copy.
 
