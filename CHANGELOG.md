@@ -5,6 +5,8 @@
 **Please test**
 
 - Set OrcaSlicer's language (Preferences) to one that differs from your system's, for example Russian on an English system, restart, and check that the Organizer panel and the Script's "Panel opened" message follow OrcaSlicer, not the system.
+- Start an Arrange on a large plate and untick **Activate** for the plugin while it runs. Check that no new arranged copy appears in the plugin's storage folder.
+- On a Bambu Lab H2D (or another printer whose nozzles reach different parts of the bed), arrange a full plate and check that no part lands in the strip at the left or right edge that only one nozzle reaches.
 
 - The panel now follows the language OrcaSlicer runs in. Released OrcaSlicer (2.5.0 to 2.5.3) gives its language in a different place than the one Organizer read, so the panel used the system or WebView language instead, and the Script's message was always English. (ORG-001)
 - When the arranged copy opened in the same OrcaSlicer window, the panel warned that the finished run was "not the current selection". It no longer does. (ORG-002)
