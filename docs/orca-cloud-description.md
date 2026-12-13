@@ -25,7 +25,7 @@ Needs OrcaSlicer 2.5 or later. OrcaSlicer installs numpy and Pillow for you.
 
 1. Subscribe on this page.
 2. In OrcaSlicer open **Plugins**. macOS: **File > Plugins** in the menu bar. Windows and Linux: the small ▾ arrow right of **File** at the top-left of the window, then **Plugins**.
-3. Tick **Activate** on the Organizer row and allow the thread and launch prompts.
+3. Tick **Activate** on the *Shape-Aware Arrange* row and allow the thread and launch prompts.
 
 ## How to use
 
