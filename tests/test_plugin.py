@@ -1810,7 +1810,7 @@ def test_a_result_finished_before_the_saving_post_is_not_overwritten():
 
         class RacingLock:  # the worker's lock; once it lets go of a ready job, the UI thread's poll runs first
             def __init__(self, job):
-                self.job, self.inner = job, threading.Lock()
+                self.job, self.inner = job, threading.RLock()  # like the job's own lock: post() re-enters it
 
             def __enter__(self):
                 return self.inner.__enter__()
@@ -1995,7 +1995,7 @@ def test_a_poll_never_sees_a_finished_job_with_its_running_text():
 
         class WatchedLock:  # what a poll would read the moment the worker lets go of the lock
             def __init__(self, job):
-                self.job, self.inner = job, threading.Lock()
+                self.job, self.inner = job, threading.RLock()  # like the job's own lock: post() re-enters it
 
             def __enter__(self):
                 return self.inner.__enter__()
