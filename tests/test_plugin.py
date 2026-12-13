@@ -2151,7 +2151,8 @@ def test_saved_copies_are_listed_and_old_ones_removed_only_when_asked():
         new = copy("D-arranged-20261212-101010-dddddd.3mf", 800)
         other = copy("notes.3mf", 1600, old)  # not the plugin's name: never counted or removed
         (storage / "E-arranged-20261101-101010-eeeeee.3mf").mkdir()  # a folder with the name: left alone
-        log["project_path"] = str(open_now)
+        (tmp / "via-link").symlink_to(storage, target_is_directory=True)
+        log["project_path"] = str(tmp / "via-link" / open_now.name)  # the same file, spelled another way
         page.on_message({"action": "poll"})
         copies = log["page_posts"][-1][0]["copies"]
         assert copies == {"count": 4, "bytes": 1500, "old": 2, "old_bytes": 300, "days": sa.COPIES_OLD_DAYS}, copies

@@ -5221,16 +5221,18 @@ class _Session:
             return []
         except Exception:  # storage not known yet (outside a plugin callback), or not listable
             return None
-        keep = {str(_call(orca.host.plater(), "project_path") or "")}
+        same = lambda path: os.path.normcase(os.path.realpath(path))  # one spelling per file (links, case, slashes)
+        keep = {_call(orca.host.plater(), "project_path") or ""}
         if self.job is not None:
             keep |= {str(self.job.dst), str(self.job.path or "")}
+        keep = {same(k) for k in keep if k}
         cutoff = time.time() - COPIES_OLD_DAYS * 86400
         found = []
         for f in entries:
             try:
                 st = f.stat()
                 if COPY_NAME.fullmatch(f.name) and f.is_file():
-                    found.append((f, st.st_size, st.st_mtime < cutoff and str(f) not in keep))
+                    found.append((f, st.st_size, st.st_mtime < cutoff and same(f) not in keep))
             except OSError:  # gone or unreadable meanwhile
                 continue
         return found
