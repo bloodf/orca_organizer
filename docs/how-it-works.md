@@ -74,6 +74,8 @@ settings and other plates are kept.
    that packs best. All angles are screened on a coarse grid, and the best 8
    are re-checked at full precision. If parts are left over, the plate is retried once on a finer
    0.25 mm grid, which lets tight shapes interlock.
+   A plate locked in OrcaSlicer (Lock current plate) is not arranged or
+   filled, the same as OrcaSlicer's own Arrange: unlock it first.
    **Fill plate N** does the same, then keeps adding copies of
    the plate's objects, one object at a time in turn, until nothing more
    fits. The turns also apply when copies of one object are tiled in a

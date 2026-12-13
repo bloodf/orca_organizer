@@ -92,6 +92,7 @@ export function zhCN(num: Num): Strings {
       build_layout: ['无法安全地编辑该项目文件的结构。', '请在 OrcaSlicer 中重新保存项目（这会重写文件）后重试。'],
       plate_missing: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 不在项目的盘列表中。', '请选择一个已有的盘后重试。'],
       plate_gone: (a: { plate: number; plates: number }): Cause => ['盘 ' + a.plate + ' 不存在：项目共有 ' + a.plates + ' 个盘。', '请选择一个已有的盘后重试。'],
+      plate_locked: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 已在 OrcaSlicer 中锁定。', '请在 OrcaSlicer 中解锁该盘，然后重试。'],
       plate_empty: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 上没有可打印的对象。', '请选择其他盘，或向该盘添加零件。'],
       bed_small: (a: { res: number }): Cause => ['热床小于摆放零件所用的 ' + num(a.res) + ' mm 网格。', '请在 OrcaSlicer 中检查打印机的热床形状。'],
       spacing_large: (a: { spacing: number; limit: number }): Cause => [

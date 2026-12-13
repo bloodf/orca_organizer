@@ -15,6 +15,7 @@
   "no_model",
   "plate_empty",
   "plate_gone",
+  "plate_locked",
   "plate_missing",
   "spacing_large"
  ],
@@ -827,6 +828,72 @@
     "detail": "d"
    },
    "text": "Could not start: Plate 3 does not exist: the project has 2 plates.\nNext: Select one of the existing plates and retry.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "arrange",
+    "code": "failed",
+    "cause": {
+     "code": "plate_locked",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not arrange.\nPlate 3 is locked in OrcaSlicer.\nNext: Unlock the plate in OrcaSlicer, then try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
+     "code": "plate_locked",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not fill.\nPlate 3 is locked in OrcaSlicer.\nNext: Unlock the plate in OrcaSlicer, then try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "code": "start_failed",
+    "cause": {
+     "code": "plate_locked",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "Could not start: Plate 3 is locked in OrcaSlicer.\nNext: Unlock the plate in OrcaSlicer, then try again.",
    "error": true
   },
   {

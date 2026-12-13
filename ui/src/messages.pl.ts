@@ -124,6 +124,7 @@ export function pl(num: Num, _plural: Plural): Strings {
         'Płyta ' + a.plate + ' nie istnieje: projekt ma ' + a.plates + ' ' + p(a.plates, 'płytę', 'płyty', 'płyt') + '.',
         'Wybierz jedną z istniejących płyt i spróbuj jeszcze raz.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Płyta ' + a.plate + ' jest zablokowana w OrcaSlicer.', 'Odblokuj płytę w OrcaSlicer i spróbuj jeszcze raz.'],
       plate_empty: (a: { plate: number }): Cause => ['Płyta ' + a.plate + ' nie ma obiektów do druku.', 'Wybierz inną płytę albo dodaj na nią części.'],
       bed_small: (a: { res: number }): Cause => [
         'Stół jest mniejszy niż siatka ' + num(a.res) + ' mm, na której rozmieszczane są części.',

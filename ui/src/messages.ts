@@ -125,6 +125,7 @@ function en(num: Num) {
         'Plate ' + a.plate + ' does not exist: the project has ' + a.plates + ' ' + one(a.plates, 'plate', 'plates') + '.',
         'Select one of the existing plates and retry.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Plate ' + a.plate + ' is locked in OrcaSlicer.', 'Unlock the plate in OrcaSlicer, then try again.'],
       plate_empty: (a: { plate: number }): Cause => ['Plate ' + a.plate + ' has no printable objects.', 'Select another plate, or add parts to this one.'],
       bed_small: (a: { res: number }): Cause => [
         'The bed is smaller than the ' + num(a.res) + ' mm grid used to place parts.',
@@ -290,6 +291,7 @@ function ptBR(num: Num): Strings {
         'A placa ' + a.plate + ' não existe: o projeto tem ' + a.plates + ' ' + one(a.plates, 'placa', 'placas') + '.',
         'Selecione uma das placas existentes e tente novamente.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['A placa ' + a.plate + ' está travada no OrcaSlicer.', 'Destrave a placa no OrcaSlicer e tente de novo.'],
       plate_empty: (a: { plate: number }): Cause => ['A placa ' + a.plate + ' não tem objetos imprimíveis.', 'Selecione outra placa ou adicione peças a esta.'],
       bed_small: (a: { res: number }): Cause => [
         'A mesa é menor que a grade de ' + num(a.res) + ' mm usada para posicionar as peças.',

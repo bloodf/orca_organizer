@@ -114,6 +114,7 @@ export function de(num: Num, plural: Plural): Strings {
         'Platte ' + a.plate + ' gibt es nicht: Das Projekt hat ' + a.plates + ' ' + plural(a.plates, 'Platte', 'Platten') + '.',
         'Wählen Sie eine der vorhandenen Platten und versuchen Sie es noch einmal.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Platte ' + a.plate + ' ist in OrcaSlicer gesperrt.', 'Entsperren Sie die Platte in OrcaSlicer und versuchen Sie es noch einmal.'],
       plate_empty: (a: { plate: number }): Cause => ['Platte ' + a.plate + ' enthält keine druckbaren Objekte.', 'Wählen Sie eine andere Platte oder legen Sie Teile auf diese.'],
       bed_small: (a: { res: number }): Cause => [
         'Das Druckbett ist kleiner als das Raster von ' + num(a.res) + ' mm, mit dem Teile platziert werden.',

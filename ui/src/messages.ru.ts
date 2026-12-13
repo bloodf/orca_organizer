@@ -129,6 +129,7 @@ export function ru(num: Num, _plural: Plural): Strings {
         'Стола ' + a.plate + ' нет: в проекте ' + a.plates + ' ' + p(a.plates, 'стол', 'стола', 'столов') + '.',
         'Выберите один из существующих столов и повторите попытку.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Стол ' + a.plate + ' заблокирован в OrcaSlicer.', 'Разблокируйте стол в OrcaSlicer и повторите попытку.'],
       plate_empty: (a: { plate: number }): Cause => ['На столе ' + a.plate + ' нет моделей для печати.', 'Выберите другой стол или добавьте детали на этот.'],
       bed_small: (a: { res: number }): Cause => [
         'Стол меньше сетки ' + num(a.res) + ' мм, по которой размещаются детали.',

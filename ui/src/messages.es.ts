@@ -108,6 +108,7 @@ export function es(num: Num, plural: Plural): Strings {
         'La cama ' + a.plate + ' no existe: el proyecto tiene ' + a.plates + ' ' + plural(a.plates, 'cama', 'camas') + '.',
         'Selecciona una de las camas existentes y vuelve a intentarlo.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['La cama ' + a.plate + ' está bloqueada en OrcaSlicer.', 'Desbloquea la cama en OrcaSlicer y vuelve a intentarlo.'],
       plate_empty: (a: { plate: number }): Cause => ['La cama ' + a.plate + ' no tiene objetos imprimibles.', 'Selecciona otra cama o añade piezas a esta.'],
       bed_small: (a: { res: number }): Cause => [
         'La cama de impresión es más pequeña que la cuadrícula de ' + num(a.res) + ' mm que se usa para colocar las piezas.',

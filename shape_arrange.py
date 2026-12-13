@@ -1644,6 +1644,9 @@ def _plan(pkg: Package, p: Params, bed, progress):
         if p.plate not in plates:
             raise PlanError(f"plate {p.plate} does not exist (project has {len(plates)})", "plate_gone",
                             plate=p.plate, plates=len(plates))
+        if str(pkg.settings["plate_meta"].get(p.plate, {}).get("locked", "")).strip().lower() in ("true", "1"):
+            # OrcaSlicer's own Arrange refuses a locked plate ("Cannot auto-arrange on this plate"); so does this.
+            raise PlanError(f"plate {p.plate} is locked", "plate_locked", plate=p.plate)
         items = [it for it in items if _plate_of(it, poly, len(plates)) == p.plate]
     elif p.plate != 1:  # no plate list: Orca puts every item on plate 1
         raise PlanError(f"plate {p.plate} does not exist (project has 1)", "plate_gone", plate=p.plate, plates=1)
@@ -4521,6 +4524,7 @@ ERRORS_EN = {
     "plate_missing": ("Plate {plate} is not in the project's plate list.", "Select an existing plate and retry."),
     "plate_gone": ("Plate {plate} does not exist: the project has {plates} {plate_word}.",
                    "Select one of the existing plates and retry."),
+    "plate_locked": ("Plate {plate} is locked in OrcaSlicer.", "Unlock the plate in OrcaSlicer, then try again."),
     "plate_empty": ("Plate {plate} has no printable objects.",
                     "Select another plate, or add parts to this one."),
     "bed_small": ("The bed is smaller than the {res:g} mm grid used to place parts.",

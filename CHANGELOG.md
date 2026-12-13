@@ -18,6 +18,7 @@
 - A project whose printer settings hold a malformed bed or extruder clearance value now fails with "A setting in the project file is not a number" and what to do, instead of an unexpected error. (ORG-017)
 - Command line: `--auto` together with `--step` or `--res` is now refused instead of silently ignoring them, and a malformed `--bed` gives a usage error instead of a traceback. (ORG-017)
 - Maintenance: the tests now keep each Python module under Orca Cloud's 150 kB review limit, the release job runs every CI test, the privacy check also scans images, the page and plugin versions must match, every progress phase and job message has a translation in every language, and the docs match what the plugin does. (ORG-005, ORG-012, ORG-013, ORG-015, ORG-016)
+- A plate locked in OrcaSlicer is no longer arranged or filled. Organizer now says the plate is locked and to unlock it first, as OrcaSlicer's own Arrange does. (ORG-006)
 
 ## 0.19.1 (2026-12-11)
 
