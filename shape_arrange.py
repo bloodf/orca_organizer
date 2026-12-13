@@ -301,8 +301,10 @@ def _mesh_arrays(mesh: ET.Element):
 
 def _rect(pts) -> bool:
     """Four points forming an axis-aligned rectangle with area."""
+    if len(pts) != 4 or any(len(p) != 2 for p in pts):
+        return False
     xs, ys = {x for x, _ in pts}, {y for _, y in pts}
-    return len(pts) == 4 and len(xs) == 2 and len(ys) == 2 and set(pts) == {(x, y) for x in xs for y in ys}
+    return len(xs) == 2 and len(ys) == 2 and set(pts) == {(x, y) for x in xs for y in ys}
 
 
 class Package:
@@ -464,7 +466,8 @@ class Package:
         # Printers whose nozzles do not all reach the whole bed (Bambu Lab H2D): OrcaSlicer arranges on the area
         # every extruder reaches, or on the whole bed when they share none. The rest of the bed is excluded here,
         # so the plate keeps its size and place.
-        reach = [points(v.split(","), "extruder_printable_area") for v in cfg.get("extruder_printable_area") or [] if isinstance(v, str)]
+        reach = [points(v.split(","), "extruder_printable_area") for v in cfg.get("extruder_printable_area") or []
+                 if isinstance(v, str) and v.strip()]
         if bed and len(reach) > 0 and all(_rect(r) for r in reach):
             # ponytail: axis-aligned rectangles only (every profile today); other shapes are ignored, as before.
             x0, y0 = max(min(x for x, _ in r) for r in reach), max(min(y for _, y in r) for r in reach)

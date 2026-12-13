@@ -1211,6 +1211,8 @@ def test_only_the_area_every_extruder_reaches_is_used():
     assert ex == []
     _, ex = bed_of({"printable_area": bed, "extruder_printable_area": ["0x0,350x0,350x320,0x320"]})
     assert ex == []  # one extruder reaching the whole bed adds nothing
+    for odd in ([""], ["", ""], ["0x0,325x0,325x320"], ["0,1,2,3"]):  # empty or not rectangles: ignored, as before
+        assert bed_of({"printable_area": bed, "extruder_printable_area": odd})[1] == [], odd
 
 
 def test_command_line_refuses_conflicting_or_malformed_options():
