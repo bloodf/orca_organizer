@@ -6,7 +6,7 @@
 //   ... --only 'done-light-de-dock280|idle-.*-zh-CN'   draws only the screenshots whose name matches (while working on one)
 //
 // Every state is drawn in the seven languages (en, pt-BR, es, de, zh-CN, pl, ru), light and dark, at the dock and tab sizes.
-// Not Orca: no real WebView, theme, app_language(), clipboard permission or plugin. Those stay with the user.
+// Not Orca: no real WebView, theme, app_info() language, clipboard permission or plugin. Those stay with the user.
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -156,15 +156,22 @@ try {
       await evaluate('document.querySelector(".req details summary").click()');
       await delay(150);
     },
+    // Saved copies opened (ORG-014), and the confirmation before removing old ones: long labels in a 280 px dock.
+    saved: async (l) => {
+      await deliver({ ...base(l), ctx: ctx(), copies: { count: 1234, bytes: 6_543_210_000, old: 987, old_bytes: 4_321_000_000, days: 7 } });
+      await evaluate('document.querySelector("#saved summary").click()');
+      await delay(150);
+    },
+    savedConfirm: async (l) => { await S.saved(l); await evaluate('document.querySelector("#saved-remove").click()'); await delay(300); },
     // Copy on a result: the clipboard answer (or its refusal, without a permission) is a toast in the shared host, bottom-left.
     toast: async (l) => { await S.done(l); await evaluate('document.querySelector("[data-test=saved-copy]").click()'); await delay(150); },
   };
 
   const THEMES = ['light', 'dark'];
-  const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL'], ['ru', 'ru_RU']]; // [page language, what Orca's app_language() says]
+  const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL'], ['ru', 'ru_RU']]; // [page language, what Orca's app_info()["language"] says]
   const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 800, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
-  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast', 'reqDetail'];
+  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast', 'reqDetail', 'saved', 'savedConfirm'];
   const results = [];
   const reducedMotionWait = 500;
   const shot = async (name) => {
@@ -185,7 +192,7 @@ try {
     await S[state](state === 'loading' ? undefined : hostLang);
     await delay(reducedMotionWait); // let enter transitions (Message) settle before measuring
     const expected = { offline: '#offline', reqDetail: '.req details[open] .oui-details-text', error: '#status-error', errorUnknown: '#status-error', validation: '#spacing-error', stale: '#stale',
-      unreadable: '.context-problem', toast: '.oui-toast .oui-toast-close', running: '#cancel', runningFill: '#cancel', done: '#result', loading: '#context .oui-status[data-state=connecting] ~ [role=progressbar]', empty: '#empty' };
+      unreadable: '.context-problem', toast: '.oui-toast .oui-toast-close', saved: '#saved[open] #saved-remove', savedConfirm: '[data-dlg="confirm"]', running: '#cancel', runningFill: '#cancel', done: '#result', loading: '#context .oui-status[data-state=connecting] ~ [role=progressbar]', empty: '#empty' };
     if (expected[state]) assert(await evaluate(`!!document.querySelector(${JSON.stringify(expected[state])})`), `${state}: ${expected[state]} is not on screen`);
     const m = await evaluate(MEASURE);
     assert.equal(m.lang, langTag, `${state}: the page is in ${m.lang}, not ${langTag}`);
