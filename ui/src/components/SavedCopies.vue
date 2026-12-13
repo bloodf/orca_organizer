@@ -29,6 +29,10 @@ function confirm() {
 </template>
 
 <style scoped>
+/* The count and size are the point of the header: they wrap under the title rather than being cut (the form's other
+   disclosures cut their meta to one line). */
+#saved :deep(.oui-disclosure-head) { flex-wrap: wrap; }
+#saved :deep(.oui-disclosure-meta) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .saved-body { display: grid; gap: var(--oui-s2); justify-items: start; min-width: 0; }
 .saved-body p { overflow-wrap: anywhere; }
 /* A long label (German, Russian at 200 % zoom in the dock) wraps instead of leaving the panel. */
