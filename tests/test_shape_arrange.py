@@ -1186,6 +1186,18 @@ def test_exclude_areas_are_read_like_orcaslicer():
     assert bed_of({"printable_area": square, "bed_exclude_area": ["0x0"]})[1] == []
 
 
+def test_unreadable_printer_settings_are_a_named_cause():
+    """A malformed bed or clearance value says which setting, not a bare Python error."""
+    for settings, key in (({"printable_area": ["0x0", "ax0", "60x60", "0x60"]}, "printable_area"),
+                          ({"printable_area": ["0x0", "60x0", "60x60", "0x60"], "print_sequence": "by object",
+                            "extruder_clearance_radius": "wide"}, "extruder_clearance_radius")):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d, "in.3mf")
+            simple_project(src, [box(0, 0, 5, 5)], [(0, tf(0, 5, 5))], settings)
+            e = expect_error(lambda: sa.plan_3mf(src, sa.Params()), key)
+            assert e.code == "bad_settings" and e.args_ == {"key": key}, (e.code, e.args_)
+
+
 def test_only_the_area_every_extruder_reaches_is_used():
     """Bambu Lab H2D: each nozzle reaches part of the 350 mm bed; OrcaSlicer arranges on the shared area."""
     bed = ["0x0", "350x0", "350x320", "0x320"]
@@ -1199,6 +1211,32 @@ def test_only_the_area_every_extruder_reaches_is_used():
     assert ex == []
     _, ex = bed_of({"printable_area": bed, "extruder_printable_area": ["0x0,350x0,350x320,0x320"]})
     assert ex == []  # one extruder reaching the whole bed adds nothing
+
+
+def test_command_line_refuses_conflicting_or_malformed_options():
+    import contextlib
+    import io
+    import runpy
+
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 5, 5))], {})
+        argv, err = sys.argv, io.StringIO()
+        try:
+            for extra, says in ((["--auto", "--step", "15"], "--auto"), (["--auto", "--res", "1"], "--auto"),
+                                (["--bed", "wide"], "--bed")):
+                sys.argv = ["shape_arrange.py", str(src), str(dst), "--bed", "60x40", *extra]
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        runpy.run_path(str(Path(sa.__file__)), run_name="__main__")
+                    except SystemExit as e:
+                        assert e.code == 2, (extra, e.code)
+                    else:
+                        raise AssertionError(f"{extra} was accepted")
+                assert says in err.getvalue() and "Traceback" not in err.getvalue(), err.getvalue()
+                err.seek(0), err.truncate()
+        finally:
+            sys.argv = argv
 
 
 def test_command_line_arranges_fills_and_draws_a_preview():
@@ -1287,6 +1325,8 @@ def test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower():
             pkg.close()
 
 if __name__ == "__main__":
+    test_unreadable_printer_settings_are_a_named_cause()
+    test_command_line_refuses_conflicting_or_malformed_options()
     test_exclude_areas_are_read_like_orcaslicer()
     test_only_the_area_every_extruder_reaches_is_used()
     test_plate_beyond_1_without_plate_list_is_refused()

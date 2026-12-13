@@ -1403,8 +1403,15 @@ def test_launcher_finds_orcaslicer_on_each_platform():
     import subprocess
 
     real_sys, real_popen, real_env = t.sa.sys, subprocess.Popen, os.environ.get("APPIMAGE")
-    launched = []
-    subprocess.Popen = lambda cmd: launched.append(cmd)
+    launched, reaped = [], threading.Semaphore(0)
+
+    class Proc:  # the launcher child is waited for off the UI thread, so it never lingers as a zombie
+        def __init__(self, cmd):
+            launched.append(cmd)
+
+        def wait(self):
+            reaped.release()
+    subprocess.Popen = Proc
     try:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
@@ -1425,6 +1432,8 @@ def test_launcher_finds_orcaslicer_on_each_platform():
             assert t.sa._open_in_orca(out) is False and len(launched) == 3  # python.exe is not OrcaSlicer: nothing launched
             (tmp / "orca-slicer.exe").write_bytes(b"")
             assert t.sa._open_in_orca(out) and launched[-1] == [str(tmp / "orca-slicer.exe"), str(out)]
+            for _ in launched:
+                assert reaped.acquire(timeout=DEADLINE), "a launcher child was never waited for"
     finally:
         t.sa.sys, subprocess.Popen = real_sys, real_popen
         if real_env is None:

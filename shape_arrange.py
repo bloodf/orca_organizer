@@ -127,6 +127,15 @@ class Params:
     copies: int = MAX_COPIES  # fill: most copies to add
 
 
+def _setting(value, key: str) -> float:
+    """A number from project_settings.config, else the explained error naming the setting."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise PlanError(f"project_settings.config: {key} must be a number, got {value!r}", "bad_settings",
+                        key=key) from None
+
+
 def _whole(value, key: str) -> int:
     """A whole number from model_settings.config, else the explained error (OrcaSlicer always writes numbers there)."""
     try:
@@ -385,10 +394,11 @@ class Package:
         seq = self.settings["plate_meta"].get(plate, {}).get("print_sequence") or cfg.get("print_sequence", "")
         if str(seq).strip().lower() != "by object":
             return 0.0
-        value = cfg.get("extruder_clearance_radius") or cfg.get("extruder_clearance_max_radius") or 0
+        key = "extruder_clearance_radius" if cfg.get("extruder_clearance_radius") else "extruder_clearance_max_radius"
+        value = cfg.get(key) or 0
         if isinstance(value, list):
-            value = max(float(v) for v in value) if value else 0
-        return float(value)
+            return max((_setting(v, key) for v in value), default=0.0)
+        return _setting(value, key)
 
     def prime_tower(self, plate: int, items: list[Item]) -> np.ndarray | None:
         """Prime tower footprint on `plate` as plate-local triangles (K, 3, 2), or None.
@@ -438,11 +448,11 @@ class Package:
         text = self._text("Metadata/project_settings.config")
         cfg = json.loads(text) if text else {}
 
-        def points(values):
-            return [tuple(float(c) for c in p.split("x")) for p in values or []]
+        def points(values, key):
+            return [tuple(_setting(c, key) for c in str(p).split("x")) for p in values or []]
 
         def poly(key):
-            pts = points(cfg.get(key))
+            pts = points(cfg.get(key), key)
             return pts if len(pts) >= 3 else None
 
         bed = poly("printable_area")
@@ -454,7 +464,7 @@ class Package:
         # Printers whose nozzles do not all reach the whole bed (Bambu Lab H2D): OrcaSlicer arranges on the area
         # every extruder reaches, or on the whole bed when they share none. The rest of the bed is excluded here,
         # so the plate keeps its size and place.
-        reach = [points(v.split(",")) for v in cfg.get("extruder_printable_area") or [] if isinstance(v, str)]
+        reach = [points(v.split(","), "extruder_printable_area") for v in cfg.get("extruder_printable_area") or [] if isinstance(v, str)]
         if bed and len(reach) > 0 and all(_rect(r) for r in reach):
             # ponytail: axis-aligned rectangles only (every profile today); other shapes are ignored, as before.
             x0, y0 = max(min(x for x, _ in r) for r in reach), max(min(y for _, y in r) for r in reach)
@@ -4453,7 +4463,8 @@ def _open_in_orca(path: Path) -> bool:
         if exe is None:
             return False
         cmd = [str(exe), str(path)]
-    subprocess.Popen(cmd)
+    child = subprocess.Popen(cmd)
+    threading.Thread(target=child.wait, daemon=True).start()  # reaped off the UI thread: no zombie, no warning
     return True
 
 
@@ -4632,7 +4643,7 @@ class _Job:
         self.error = False
         self.seen = session.clock()  # last time a visible panel talked to this job
         self.cancelled = threading.Event()
-        self.lock = threading.Lock()  # state changes and their posts, worker vs UI thread
+        self.lock = threading.RLock()  # state changes and their posts, worker vs UI thread (post() takes it too)
 
     @property
     def active(self) -> bool:
@@ -4646,9 +4657,11 @@ class _Job:
         return {"stem": self.stem, "plate": self.p.plate, "action": self.action}
 
     def post(self, text: str, msg: dict | None = None, **extra):
-        self.text = text
-        self.msg = {**self._ref(), **msg} if msg else None
-        self.session.post(job=self.id, text=text, msg=self.msg, busy=self.active, error=self.error,
+        with self.lock:  # text and message change together, as snapshot() reads them; released before posting
+            self.text = text
+            self.msg = msg = {**self._ref(), **msg} if msg else None
+            busy, error = self.active, self.error
+        self.session.post(job=self.id, text=text, msg=msg, busy=busy, error=error,
                           lang=self.session.lang, **extra)
 
     def snapshot(self) -> dict:
@@ -5456,6 +5469,14 @@ if orca is not None:
 def _preview(dst: Path, png: Path, p: Params, bed=None):
     """Top-down PNG of the arranged plate, for checking results by eye."""
     pkg = Package(dst)
+    try:
+        img = _draw_plate(pkg, p, bed)
+    finally:
+        pkg.close()
+    img.save(png)
+
+
+def _draw_plate(pkg: Package, p: Params, bed=None):
     poly = pkg.bed()[0] or bed or DEFAULT_BED
     xs, ys = zip(*poly)
     origin = plate_origin(p.plate, max(1, len(pkg.settings["plates"])), max(xs) - min(xs), max(ys) - min(ys))
@@ -5469,31 +5490,36 @@ def _preview(dst: Path, png: Path, p: Params, bed=None):
             px[:, 1] = img.height - px[:, 1]
             for tri in px[t].tolist():
                 draw.polygon([tuple(q) for q in tri], fill=color)
-    pkg.close()
-    img.save(png)
+    return img
 
 
 if __name__ == "__main__":
     import argparse
+
+    def bed_size(text):
+        try:
+            w, h = (float(v) for v in text.lower().split("x"))
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"expected WxH in mm, e.g. 270x270, got {text!r}") from None
+        return [(0, 0), (w, 0), (w, h), (0, h)]
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("src", type=Path)
     ap.add_argument("dst", type=Path)
     ap.add_argument("--plate", type=int, default=1)
     ap.add_argument("--spacing", type=float, default=2.0)
-    ap.add_argument("--step", type=float, default=30.0)
-    ap.add_argument("--res", type=float, default=0.5)
+    ap.add_argument("--step", type=float, help="rotation step in degrees, 0 keeps orientation (default 30)")
+    ap.add_argument("--res", type=float, help="grid size in mm (default 0.5)")
     ap.add_argument("--fill", action="store_true", help="after arranging, add copies until the plate is full")
     ap.add_argument("--copies", type=int, default=MAX_COPIES, help=f"with --fill: most copies to add (1 to {MAX_COPIES})")
     ap.add_argument("--auto", action="store_true", help="plugin presets: 1 deg steps on a 0.5 mm grid; if parts are left over, one retry on a 0.25 mm grid with 15 deg steps")
-    ap.add_argument("--bed", help="WxH in mm when the 3MF has no printer settings, e.g. 270x270")
+    ap.add_argument("--bed", type=bed_size, help="WxH in mm when the 3MF has no printer settings, e.g. 270x270")
     ap.add_argument("--preview", type=Path, help="write a top-down PNG of the result")
     a = ap.parse_args()
-    bed = None
-    if a.bed:
-        w, h = (float(v) for v in a.bed.lower().split("x"))
-        bed = [(0, 0), (w, 0), (w, h), (0, h)]
-    params = Params(a.plate, a.spacing, a.step, a.res)
+    if a.auto and (a.step is not None or a.res is not None):
+        ap.error("--auto sets the rotation step and grid itself: leave out --step and --res")
+    bed = a.bed
+    params = Params(a.plate, a.spacing, 30.0 if a.step is None else a.step, 0.5 if a.res is None else a.res)
     if a.auto:
         params = Params(a.plate, a.spacing, **AUTO)
     params = replace(params, fill=a.fill, copies=a.copies)

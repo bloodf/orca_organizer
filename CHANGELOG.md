@@ -13,6 +13,8 @@
 - Disabling or reloading the plugin during a run now cancels the run. Before, it kept going in the background and wrote an arranged copy that no panel showed. (ORG-009)
 - The plugin now asks OrcaSlicer for numpy 2.x and Pillow 11 to 13, the versions it is tested with, instead of whatever is newest on the day you install. (ORG-010)
 - A storage folder whose job list could not be read no longer stops every Arrange and Fill; and a run that fails right after saving its project snapshot no longer leaves the snapshot behind. (ORG-011)
+- A project whose printer settings hold a malformed bed or extruder clearance value now fails with "A setting in the project file is not a number" and what to do, instead of an unexpected error. (ORG-017)
+- Command line: `--auto` together with `--step` or `--res` is now refused instead of silently ignoring them, and a malformed `--bed` gives a usage error instead of a traceback. (ORG-017)
 
 ## 0.19.1 (2026-12-11)
 
