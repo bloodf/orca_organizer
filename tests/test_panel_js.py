@@ -160,6 +160,10 @@ def test_vue_component_tests_pass():
     print(re.sub(r"\x1b\[[0-9;]*m", "", r.stdout).strip().splitlines()[-4:])
 
 
+def test_page_version_is_the_plugin_version():
+    assert json.loads((UI / "package.json").read_text(encoding="utf-8"))["version"] == sa.VERSION
+
+
 if __name__ == "__main__":
     if "--write-fixtures" in sys.argv:
         FIXTURES.parent.mkdir(parents=True, exist_ok=True)
@@ -167,6 +171,7 @@ if __name__ == "__main__":
         print(f"wrote {FIXTURES}")
         sys.exit(0)
     test_english_fixtures_are_current()
+    test_page_version_is_the_plugin_version()
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
     test_expanded_details_grow_with_the_page()
