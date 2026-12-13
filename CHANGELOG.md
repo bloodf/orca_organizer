@@ -8,6 +8,8 @@
 
 - The panel now follows the language OrcaSlicer runs in. Released OrcaSlicer (2.5.0 to 2.5.3) gives its language in a different place than the one Organizer read, so the panel used the system or WebView language instead, and the Script's message was always English. (ORG-001)
 - When the arranged copy opened in the same OrcaSlicer window, the panel warned that the finished run was "not the current selection". It no longer does. (ORG-002)
+- Excluded bed areas made of several rectangles are now read the way OrcaSlicer reads them, one rectangle at a time. Before, two separate rectangles were joined into one shape that also blocked the space between them. Profiles like the Anycubic Kobra 3, whose excluded frame is not written as rectangles, keep working as before. (ORG-007)
+- On printers whose nozzles do not all reach the whole bed (for example the Bambu Lab H2D), parts are now placed only where every nozzle reaches, as OrcaSlicer's own Arrange does. (ORG-008)
 
 ## 0.19.1 (2026-12-11)
 

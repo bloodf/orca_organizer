@@ -290,6 +290,12 @@ def _mesh_arrays(mesh: ET.Element):
     return verts, tris
 
 
+def _rect(pts) -> bool:
+    """Four points forming an axis-aligned rectangle with area."""
+    xs, ys = {x for x, _ in pts}, {y for _, y in pts}
+    return len(pts) == 4 and len(xs) == 2 and len(ys) == 2 and set(pts) == {(x, y) for x in xs for y in ys}
+
+
 class Package:
     """Read-only view of a 3MF zip plus the bits needed to rewrite it."""
 
@@ -432,11 +438,33 @@ class Package:
         text = self._text("Metadata/project_settings.config")
         cfg = json.loads(text) if text else {}
 
+        def points(values):
+            return [tuple(float(c) for c in p.split("x")) for p in values or []]
+
         def poly(key):
-            pts = [tuple(float(c) for c in p.split("x")) for p in cfg.get(key, []) or []]
+            pts = points(cfg.get(key))
             return pts if len(pts) >= 3 else None
 
-        return poly("printable_area"), [p for p in [poly("bed_exclude_area")] if p]
+        bed = poly("printable_area")
+        ex = poly("bed_exclude_area")
+        # OrcaSlicer reads exclude areas four points at a time (Model.cpp: "always rectangle"). A list that is not
+        # whole rectangles (Anycubic Kobra 3: an outer and an inner ring) stays one polygon, which is what it means.
+        quads = [ex[i:i + 4] for i in range(0, len(ex), 4)] if ex and len(ex) % 4 == 0 else []
+        excludes = quads if quads and all(_rect(q) for q in quads) else [ex] if ex else []
+        # Printers whose nozzles do not all reach the whole bed (Bambu Lab H2D): OrcaSlicer arranges on the area
+        # every extruder reaches, or on the whole bed when they share none. The rest of the bed is excluded here,
+        # so the plate keeps its size and place.
+        reach = [points(v.split(",")) for v in cfg.get("extruder_printable_area") or [] if isinstance(v, str)]
+        if bed and len(reach) > 0 and all(_rect(r) for r in reach):
+            # ponytail: axis-aligned rectangles only (every profile today); other shapes are ignored, as before.
+            x0, y0 = max(min(x for x, _ in r) for r in reach), max(min(y for _, y in r) for r in reach)
+            x1, y1 = min(max(x for x, _ in r) for r in reach), min(max(y for _, y in r) for r in reach)
+            bx0, by0 = min(x for x, _ in bed), min(y for _, y in bed)
+            bx1, by1 = max(x for x, _ in bed), max(y for _, y in bed)
+            if x0 < x1 and y0 < y1:
+                strips = [(bx0, by0, x0, by1), (x1, by0, bx1, by1), (x0, by0, x1, y0), (x0, y1, x1, by1)]
+                excludes += [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in strips if a < c and b < d]
+        return bed, excludes
 
     def _item_spans(self) -> list[tuple[int, int]]:
         """(start, end) of every <build><item> tag in main_text; comments ignored.
