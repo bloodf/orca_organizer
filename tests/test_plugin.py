@@ -82,6 +82,12 @@ def install_stub(tmp: Path, project: Path, pages: bool = True, base_hooks: bool 
             raise RuntimeError("plugin.storage() must be called from a plugin callback")
         return str(tmp / "storage")
 
+    def app_info():
+        if threading.get_ident() != ui_thread:
+            raise RuntimeError("app_info must be called on the main thread")
+        return {"version": "2.5.3", "build": "", "mode": "release", "language": log["lang"] or "",
+                "app_config_version": "2.5.3"}
+
     pending = []
     orca = types.ModuleType("orca")
     orca.base = object
@@ -101,7 +107,9 @@ def install_stub(tmp: Path, project: Path, pages: bool = True, base_hooks: bool 
                                             objects=lambda: list(range(log["objects"]))),
         plater=lambda: Plater(),
         plugin=types.SimpleNamespace(storage=storage),
-        app_language=lambda: log["lang"],
+        # OrcaSlicer 2.5.x: the language is a key of app_info(), which only answers on the UI thread
+        # (PluginHostApp.cpp require_main_thread). There is no app_language() in any released build.
+        app_info=lambda: app_info(),
         ui=types.SimpleNamespace(create_dock_panel=lambda **kw: Panel(**kw)),
     )
     if pages:
@@ -1089,11 +1097,12 @@ def test_host_language_is_passed_to_the_page():
         sa._session.lang = None
         page.on_message({"action": "hello"})
         assert log["page_posts"][-1][0]["lang"] is None
-        del sa.orca.host.app_language  # a host without the API
+        info = sa.orca.host.app_info
+        del sa.orca.host.app_info  # a host without the API
         page.on_message({"action": "poll"})
         assert log["page_posts"][-1][0]["lang"] is None
         log["lang"] = "pt_BR"
-        sa.orca.host.app_language = lambda: log["lang"]
+        sa.orca.host.app_info = info
         panel = sa._panel
         panel.on_message({"action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
@@ -1120,8 +1129,33 @@ def test_script_result_and_page_language_follow_the_host_in_all_seven_languages(
             assert log["cap"]().execute() == want, code
             page.on_message({"action": "hello"})
             assert log["page_posts"][-1][0]["lang"] == (code or None), code
-        del sa.orca.host.app_language  # a host without the API: English, and no error
+        del sa.orca.host.app_info  # a host without the API: English, and no error
         assert log["cap"]().execute() == "Panel opened"
+
+
+def test_host_language_reads_app_info_then_the_old_app_language():
+    """Released OrcaSlicer (2.5.0 to 2.5.3) has only app_info()["language"]; a pre-2.5 nightly had app_language().
+    Both are read, app_info first; neither gives None (the page then uses the browser's language)."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        host = sa.orca.host
+        log["lang"] = "ru_RU"
+        assert sa._host_language() == "ru_RU" and log["cap"]().execute() == "Панель открыта"
+        info = host.app_info
+        del host.app_info
+        host.app_language = lambda: "de_DE"  # an old build with only app_language
+        assert sa._host_language() == "de_DE"
+        host.app_info = info  # both: app_info wins
+        assert sa._host_language() == "ru_RU"
+        host.app_info = lambda: {"language": ""}  # app_info without a language: the old call still counts
+        assert sa._host_language() == "de_DE"
+        del host.app_info, host.app_language  # neither
+        assert sa._host_language() is None and log["cap"]().execute() == "Panel opened"
+        host.app_info = lambda: (_ for _ in ()).throw(RuntimeError("app_info must be called on the main thread"))
+        assert sa._host_language() is None
 
 
 def test_every_user_reachable_error_has_cause_and_next_step():
@@ -2092,6 +2126,7 @@ if __name__ == "__main__":
     test_progress_is_structured_and_counts_only_real_totals()
     test_host_language_is_passed_to_the_page()
     test_script_result_and_page_language_follow_the_host_in_all_seven_languages()
+    test_host_language_reads_app_info_then_the_old_app_language()
     test_every_user_reachable_error_has_cause_and_next_step()
     test_result_message_is_structured_and_open_wording_is_neutral()
     test_start_error_is_explained_for_the_page()

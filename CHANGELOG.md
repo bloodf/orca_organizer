@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Please test**
+
+- Set OrcaSlicer's language (Preferences) to one that differs from your system's, for example Russian on an English system, restart, and check that the Organizer panel and the Script's "Panel opened" message follow OrcaSlicer, not the system.
+
+- The panel now follows the language OrcaSlicer runs in. Released OrcaSlicer (2.5.0 to 2.5.3) gives its language in a different place than the one Organizer read, so the panel used the system or WebView language instead, and the Script's message was always English. (ORG-001)
+
 ## 0.19.1 (2026-12-11)
 
 **Please test**

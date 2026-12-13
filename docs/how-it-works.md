@@ -134,9 +134,10 @@ The plugin registers two entries that drive one run (they share state):
   hosts and workflows that use it, and opens the same controls docked.
 
 **Language.** The panel is in English, Brazilian Portuguese (pt-BR), Spanish, German, Simplified Chinese, Polish and Russian. It
-uses the language OrcaSlicer's UI runs in (`orca.host.app_language()`, from
-Orca's Host API) and falls back to the browser's language when the host does
-not offer it. Any other language shows English. Part and file names, paths and
+uses the language OrcaSlicer's UI runs in (`orca.host.app_info()["language"]`
+from Orca's Host API in OrcaSlicer 2.5 and later; `orca.host.app_language()` on
+older nightly builds) and falls back to the browser's language when the host
+does not tell. Any other language shows English. Part and file names, paths and
 the technical details of an unexpected error are shown as they are. A failure
 says what went wrong and what to try next, in the panel's language; the raw
 error is never part of a sentence: it is behind a closed *Technical details*

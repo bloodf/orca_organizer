@@ -5111,13 +5111,19 @@ class _Session:
 
 
 def _host_language():
-    """The language OrcaSlicer's UI runs in (`orca.host.app_language()`, e.g. "pt_BR"), or None when the
-    host does not offer it yet. The page maps it to a supported language and falls back to the browser's."""
-    try:
-        lang = _call(orca.host, "app_language")
-    except Exception:
-        return None
-    return lang if isinstance(lang, str) and lang else None
+    """The language OrcaSlicer's UI runs in (e.g. "pt_BR"), or None when the host does not tell. Released
+    OrcaSlicer (2.5.0 and later) gives it as `orca.host.app_info()["language"]`, answered on the UI thread only
+    (every caller is on it); a pre-2.5 nightly had `orca.host.app_language()`, still read as a fallback. The page
+    maps the code to a supported language and falls back to the browser's."""
+    reads = (lambda: _call(orca.host, "app_info")["language"], lambda: _call(orca.host, "app_language"))
+    for read in reads:
+        try:
+            lang = read()
+        except Exception:
+            continue
+        if isinstance(lang, str) and lang:
+            return lang
+    return None
 
 
 # The one sentence the plugin says outside its page: the Script's result, which Orca shows itself.
