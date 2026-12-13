@@ -14,6 +14,11 @@
    GitHub build provenance attestation; check the downloaded file with
    `gh attestation verify shape_arrange_any.py -R bloodf/orca_organizer`.
 
+PrimeUI licence key: the embedded page carries ui-foundation's PrimeUI key, which expires on 2027-11-13
+(plus 30 days grace; after that every installed copy shows PrimeVue's "Invalid PrimeUI License" banner).
+`tests/test_panel_js.py` fails once fewer than six months are left, so renew it in ui-foundation by
+**2027-05-13**: new key in `src/license.ts`, a foundation release, then the new pin and a rebuild here.
+
 Orca Cloud publishing needs no secrets. The repository is connected to the
 plugin under **Edit plugin > GitHub publishing** on Orca Cloud, and the
 workflow proves where it runs with a short-lived OIDC token from GitHub.
