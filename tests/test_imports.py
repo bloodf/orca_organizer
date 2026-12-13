@@ -6,6 +6,7 @@ numpy and Pillow are the one allowed exception: they are loaded on first need, o
 has installed them (see _load_deps; test_plugin checks nothing is loaded while the plugin registers)."""
 import ast
 import os
+import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAZY = {"numpy", "PIL"}
@@ -59,6 +60,37 @@ def test_embedded_mesh_imports_are_loaded_by_the_plugin():
     assert module_imports(mesh) - own - NO_PYC - {"__future__"} == set()
 
 
+# Orca Cloud's review refuses a Python module over 150 kB (Spooler's i18n.py hit it). The embedded page is not under
+# that rule: Organizer 0.19.1, an 821 kB file that is mostly PANEL_HTML, was accepted. So each Python module is
+# gated: the plugin's own code (generated blocks left out) and the embedded mesh.py. The page keeps its own gate
+# (PAGE_LIMIT in ui/scripts/embed.mjs, run by `npm run check:embedded`).
+PY_MODULE_CAP = 150_000
+GENERATED = re.compile(r"^# >>> (PANEL_HTML|MESH_PY) .*?^# <<< \1$", re.S | re.M)
+
+
+def oversized_modules(source):
+    """Python modules in the plugin file at or over PY_MODULE_CAP bytes (UTF-8): its own code and MESH_PY."""
+    own = GENERATED.sub("", source)
+    mesh = next((ast.literal_eval(n.value) for n in ast.parse(source).body
+                 if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "MESH_PY" for t in n.targets)), "")
+    sizes = {"shape_arrange.py (own code)": len(own.encode()), "mesh.py (embedded)": len(mesh.encode())}
+    return {name: size for name, size in sizes.items() if size >= PY_MODULE_CAP}
+
+
+def test_each_python_module_is_under_the_orca_cloud_review_cap():
+    with open(os.path.join(ROOT, "shape_arrange.py"), encoding="utf-8") as f:
+        source = f.read()
+    assert GENERATED.search(source), "generated blocks not found: the size gate would measure the page"
+    assert oversized_modules(source) == {}, oversized_modules(source)
+
+
+def test_size_gate_catches_one():
+    page = "# >>> PANEL_HTML (generated)\nPANEL_HTML = '%s'\n# <<< PANEL_HTML\n" % ("x" * 200_000)
+    assert oversized_modules("A = 1\n" + page) == {}
+    assert list(oversized_modules("A = '%s'\n" % ("x" * 150_000))) == ["shape_arrange.py (own code)"]
+    assert list(oversized_modules("MESH_PY = '%s'\n" % ("x" * 150_000))) == ["shape_arrange.py (own code)", "mesh.py (embedded)"]
+
+
 def test_scan_catches_one():
     assert function_level_imports("def f():\n    import math\n") == ["f() imports math"]
     assert function_level_imports("def f():\n    import numpy\n") == []
@@ -68,4 +100,6 @@ if __name__ == "__main__":
     test_no_function_level_imports()
     test_embedded_mesh_imports_are_loaded_by_the_plugin()
     test_scan_catches_one()
+    test_each_python_module_is_under_the_orca_cloud_review_cap()
+    test_size_gate_catches_one()
     print("ok")
