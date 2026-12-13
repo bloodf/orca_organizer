@@ -10,6 +10,7 @@ Regenerate the English fixtures after changing plugin wording: ... python tests/
 Needs `node`/`npm` and `npm ci` in ui/; without them the test fails rather than passing silently.
 """
 
+import ast
 import hashlib
 import json
 import re
@@ -75,8 +76,24 @@ def english_fixtures() -> list[dict]:
     return out
 
 
+def posted_codes() -> tuple[list, list]:
+    """Progress phases (`Phase(text, code)`) and job message codes (`{"code": ...}` literals that are not error
+    causes) the plugin can post: the page must describe each one in every language, not print Python's English."""
+    tree = ast.parse(Path(sa.__file__).read_text(encoding="utf-8"))
+    phases, codes = set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Phase" and isinstance(n.args[1], ast.Constant):
+            phases.add(n.args[1].value)
+        if isinstance(n, ast.Dict):
+            codes |= {v.value for k, v in zip(n.keys, n.values)
+                      if isinstance(k, ast.Constant) and k.value == "code" and isinstance(v, ast.Constant)}
+    return sorted(phases), sorted(codes - set(sa.ERRORS_EN) - {"unexpected"})
+
+
 def fixtures_json() -> str:
-    return json.dumps({"error_codes": sorted(sa.ERRORS_EN), "cases": english_fixtures()}, indent=1, ensure_ascii=False) + "\n"
+    phases, job_codes = posted_codes()
+    return json.dumps({"error_codes": sorted(sa.ERRORS_EN), "phases": phases, "job_codes": job_codes,
+                       "cases": english_fixtures()}, indent=1, ensure_ascii=False) + "\n"
 
 
 def tool(name: str) -> str:
@@ -160,6 +177,10 @@ def test_vue_component_tests_pass():
     print(re.sub(r"\x1b\[[0-9;]*m", "", r.stdout).strip().splitlines()[-4:])
 
 
+def test_page_version_is_the_plugin_version():
+    assert json.loads((UI / "package.json").read_text(encoding="utf-8"))["version"] == sa.VERSION
+
+
 if __name__ == "__main__":
     if "--write-fixtures" in sys.argv:
         FIXTURES.parent.mkdir(parents=True, exist_ok=True)
@@ -167,6 +188,7 @@ if __name__ == "__main__":
         print(f"wrote {FIXTURES}")
         sys.exit(0)
     test_english_fixtures_are_current()
+    test_page_version_is_the_plugin_version()
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
     test_expanded_details_grow_with_the_page()

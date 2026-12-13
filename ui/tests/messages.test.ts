@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENGLISH, LANGS, localeOf, numberFormat, pickLang, strings, type Lang } from '../src/messages';
 import fixtures from './fixtures/english.json';
+import { describe as describeMsg } from '../src/status';
 
 const OTHERS = LANGS.filter((l) => l !== 'en');
 afterEach(() => vi.restoreAllMocks());
@@ -84,6 +85,17 @@ describe('messages', () => {
   it('every error code Python can raise is explained in every language', () => {
     for (const lang of LANGS) for (const code of fixtures.error_codes) expect(strings(lang).err[code], `${lang} ${code}`).toBeTruthy();
     expect(Object.keys(ENGLISH.err).filter((c) => c !== 'unexpected').sort()).toEqual([...fixtures.error_codes].sort());
+  });
+
+  it('every progress phase and job message code Python can post is described in every language', () => {
+    for (const lang of LANGS) {
+      for (const phase of fixtures.phases) expect(strings(lang).phase[phase as keyof typeof ENGLISH.phase], `${lang} ${phase}`).toBeTruthy();
+      for (const code of fixtures.job_codes) {
+        const m = { code, phase: 'read', plate: 1, cause: { code: 'unexpected' } } as Parameters<typeof describeMsg>[2];
+        expect(describeMsg(lang, () => 'P, plate 1', m), `${lang} ${code}`).not.toBeNull();
+      }
+    }
+    expect(Object.keys(ENGLISH.phase).sort()).toEqual([...fixtures.phases].sort());
   });
 
   it('maps host and browser languages by their primary part; anything else is English (X04)', () => {

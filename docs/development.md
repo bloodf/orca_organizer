@@ -19,9 +19,11 @@ only run or release the plugin need no Node: the built page is committed inside 
 ## Test
 
 ```sh
+python3 tests/test_imports.py
 uv run --python 3.12 --with numpy --with pillow python tests/test_shape_arrange.py
 uv run --python 3.12 --with numpy --with pillow python tests/test_packing.py
 uv run --python 3.12 --with numpy --with pillow python tests/test_plugin.py
+uv run --python 3.12 --with numpy --with pillow python tests/test_data_dir_guard.py
 uv run --python 3.12 --with numpy --with pillow python tests/test_panel_js.py
 ```
 
@@ -43,7 +45,7 @@ that every part sits on the bed with no overlap and that plate 1 and every
 other file in the 3MF are unchanged.
 
 CI (`.github/workflows/ci.yml`) runs `npm run typecheck` and `npm run check:embedded`
-in `ui/`, then the four test files above.
+in `ui/`, then the six test files above, with the numpy and Pillow ranges the plugin's metadata declares.
 
 ## Listing and README images
 

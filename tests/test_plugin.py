@@ -82,6 +82,12 @@ def install_stub(tmp: Path, project: Path, pages: bool = True, base_hooks: bool 
             raise RuntimeError("plugin.storage() must be called from a plugin callback")
         return str(tmp / "storage")
 
+    def app_info():
+        if threading.get_ident() != ui_thread:
+            raise RuntimeError("app_info must be called on the main thread")
+        return {"version": "2.5.3", "build": "", "mode": "release", "language": log["lang"] or "",
+                "app_config_version": "2.5.3"}
+
     pending = []
     orca = types.ModuleType("orca")
     orca.base = object
@@ -101,7 +107,9 @@ def install_stub(tmp: Path, project: Path, pages: bool = True, base_hooks: bool 
                                             objects=lambda: list(range(log["objects"]))),
         plater=lambda: Plater(),
         plugin=types.SimpleNamespace(storage=storage),
-        app_language=lambda: log["lang"],
+        # OrcaSlicer 2.5.x: the language is a key of app_info(), which only answers on the UI thread
+        # (PluginHostApp.cpp require_main_thread). There is no app_language() in any released build.
+        app_info=lambda: app_info(),
         ui=types.SimpleNamespace(create_dock_panel=lambda **kw: Panel(**kw)),
     )
     if pages:
@@ -815,17 +823,17 @@ def test_reloaded_tab_recovers_state_and_unload_stops_posts():
         page.on_message({"action": "hello"})  # the user reloaded the tab mid-run
         sync = log["page_posts"][-1][0]
         assert sync["sync"] and sync["job"] == job.id and sync["busy"] and "reading project" in sync["text"], sync
-        page.on_unload()  # plugin disabled: the tab goes away, the worker keeps going
+        page.on_unload()  # plugin disabled or reloaded (OrcaSlicer calls on_unload only then): the run ends
         n = len(log["page_posts"])
         release.set()
         join(job)
         sa._session.post(text="x")
         assert len(log["page_posts"]) == n, "an unloaded tab received a post"
-        page2 = page_of(sa, log)  # enabled again: tab rebuilt, asks for state
+        assert job.state == "cancelled" and not opened and outputs(tmp) == [], (job.state, outputs(tmp))
+        page2 = page_of(sa, log)  # enabled again: the tab is rebuilt, asks for state
         page2.get_ui()
-        page2.on_message({"action": "hello"})  # recovery: saved, not launched
-        assert job.state == "done" and not opened and len(outputs(tmp)) == 1
-        assert log["page_posts"][-1][0]["path"] == str(outputs(tmp)[0])
+        page2.on_message({"action": "hello"})
+        assert log["page_posts"][-1][0]["job"] == job.id and not log["page_posts"][-1][0]["busy"]
 
 
 def test_context_reports_stale_runs_and_empty_projects():
@@ -841,6 +849,10 @@ def test_context_reports_stale_runs_and_empty_projects():
         drive_page(page, log, lambda: job.state == "done", ui)
         page.on_message({"action": "poll"})
         assert log["page_posts"][-1][0]["stale"] == ""
+        log["project_path"] = str(job.dst)  # the arranged copy opened in this window: still this run's selection
+        page.on_message({"action": "poll"})
+        assert log["page_posts"][-1][0]["stale"] == "" and log["page_posts"][-1][0]["stale_ref"] is None
+        log["project_path"] = str(tmp / "My Project.3mf")
         log["plate_index"] = 0  # the user selects another plate
         page.on_message({"action": "poll"})
         stale = log["page_posts"][-1][0]["stale"]
@@ -1089,11 +1101,12 @@ def test_host_language_is_passed_to_the_page():
         sa._session.lang = None
         page.on_message({"action": "hello"})
         assert log["page_posts"][-1][0]["lang"] is None
-        del sa.orca.host.app_language  # a host without the API
+        info = sa.orca.host.app_info
+        del sa.orca.host.app_info  # a host without the API
         page.on_message({"action": "poll"})
         assert log["page_posts"][-1][0]["lang"] is None
         log["lang"] = "pt_BR"
-        sa.orca.host.app_language = lambda: log["lang"]
+        sa.orca.host.app_info = info
         panel = sa._panel
         panel.on_message({"action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
@@ -1120,8 +1133,33 @@ def test_script_result_and_page_language_follow_the_host_in_all_seven_languages(
             assert log["cap"]().execute() == want, code
             page.on_message({"action": "hello"})
             assert log["page_posts"][-1][0]["lang"] == (code or None), code
-        del sa.orca.host.app_language  # a host without the API: English, and no error
+        del sa.orca.host.app_info  # a host without the API: English, and no error
         assert log["cap"]().execute() == "Panel opened"
+
+
+def test_host_language_reads_app_info_then_the_old_app_language():
+    """Released OrcaSlicer (2.5.0 to 2.5.3) has only app_info()["language"]; a pre-2.5 nightly had app_language().
+    Both are read, app_info first; neither gives None (the page then uses the browser's language)."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, ui = load(tmp, project)
+        host = sa.orca.host
+        log["lang"] = "ru_RU"
+        assert sa._host_language() == "ru_RU" and log["cap"]().execute() == "Панель открыта"
+        info = host.app_info
+        del host.app_info
+        host.app_language = lambda: "de_DE"  # an old build with only app_language
+        assert sa._host_language() == "de_DE"
+        host.app_info = info  # both: app_info wins
+        assert sa._host_language() == "ru_RU"
+        host.app_info = lambda: {"language": ""}  # app_info without a language: the old call still counts
+        assert sa._host_language() == "de_DE"
+        del host.app_info, host.app_language  # neither
+        assert sa._host_language() is None and log["cap"]().execute() == "Panel opened"
+        host.app_info = lambda: (_ for _ in ()).throw(RuntimeError("app_info must be called on the main thread"))
+        assert sa._host_language() is None
 
 
 def test_every_user_reachable_error_has_cause_and_next_step():
@@ -1365,8 +1403,15 @@ def test_launcher_finds_orcaslicer_on_each_platform():
     import subprocess
 
     real_sys, real_popen, real_env = t.sa.sys, subprocess.Popen, os.environ.get("APPIMAGE")
-    launched = []
-    subprocess.Popen = lambda cmd: launched.append(cmd)
+    launched, reaped = [], threading.Semaphore(0)
+
+    class Proc:  # the launcher child is waited for off the UI thread, so it never lingers as a zombie
+        def __init__(self, cmd):
+            launched.append(cmd)
+
+        def wait(self):
+            reaped.release()
+    subprocess.Popen = Proc
     try:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
@@ -1387,6 +1432,8 @@ def test_launcher_finds_orcaslicer_on_each_platform():
             assert t.sa._open_in_orca(out) is False and len(launched) == 3  # python.exe is not OrcaSlicer: nothing launched
             (tmp / "orca-slicer.exe").write_bytes(b"")
             assert t.sa._open_in_orca(out) and launched[-1] == [str(tmp / "orca-slicer.exe"), str(out)]
+            for _ in launched:
+                assert reaped.acquire(timeout=DEADLINE), "a launcher child was never waited for"
     finally:
         t.sa.sys, subprocess.Popen = real_sys, real_popen
         if real_env is None:
@@ -1501,6 +1548,24 @@ def test_job_folders_that_cannot_be_removed_do_not_stop_the_run():
             sh.rmtree = real
         assert len(list(jobs.iterdir())) == sa_keep() + 2
         session._prune_jobs(tmp / "nowhere")  # no jobs folder yet
+        (tmp / "afile").write_bytes(b"")
+        session._prune_jobs(tmp / "afile")  # not a folder (or not listable): logged, not raised
+
+
+def test_failed_marker_write_leaves_no_job_folder():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        marker = sa.RUNNING_FILE
+        sa.RUNNING_FILE = "missing-dir/RUNNING"  # the marker write fails after the export succeeded
+        try:
+            sa._panel.on_message({"action": "arrange", "spacing": 1})
+        finally:
+            sa.RUNNING_FILE = marker
+        assert log["posts"][-1]["error"] and sa._session.job is None
+        assert list((tmp / "storage" / "jobs").iterdir()) == []
 
 
 def sa_keep():
@@ -1745,7 +1810,7 @@ def test_a_result_finished_before_the_saving_post_is_not_overwritten():
 
         class RacingLock:  # the worker's lock; once it lets go of a ready job, the UI thread's poll runs first
             def __init__(self, job):
-                self.job, self.inner = job, threading.Lock()
+                self.job, self.inner = job, threading.RLock()  # like the job's own lock: post() re-enters it
 
             def __enter__(self):
                 return self.inner.__enter__()
@@ -1930,7 +1995,7 @@ def test_a_poll_never_sees_a_finished_job_with_its_running_text():
 
         class WatchedLock:  # what a poll would read the moment the worker lets go of the lock
             def __init__(self, job):
-                self.job, self.inner = job, threading.Lock()
+                self.job, self.inner = job, threading.RLock()  # like the job's own lock: post() re-enters it
 
             def __enter__(self):
                 return self.inner.__enter__()
@@ -2056,7 +2121,19 @@ def test_the_plugin_version_constant_is_the_metadata_version():
     assert sa.VERSION == header
 
 
+def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
+    """OrcaSlicer installs what the metadata block asks for; CI and the release job must test exactly that."""
+    root = Path(t.sa.__file__).parent
+    deps = json.loads(re.search(r"^# dependencies = (\[.*\])$", (root / "shape_arrange.py").read_text(encoding="utf-8"), re.M).group(1))
+    assert len(deps) == 2 and all(re.fullmatch(r"[a-z]+>=[\d.]+,<[\d.]+", d) for d in deps), deps
+    for workflow in ("ci.yml", "release.yml"):
+        text = (root / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        runs = [line for line in text.splitlines() if "uv run" in line]
+        assert runs and all(all(f'--with "{d}"' in line for d in deps) for line in runs), (workflow, runs)
+
+
 if __name__ == "__main__":
+    test_dependencies_are_ranged_and_ci_tests_the_same_ranges()
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()
     test_fill_takes_a_copy_limit_from_the_page()
@@ -2092,6 +2169,7 @@ if __name__ == "__main__":
     test_progress_is_structured_and_counts_only_real_totals()
     test_host_language_is_passed_to_the_page()
     test_script_result_and_page_language_follow_the_host_in_all_seven_languages()
+    test_host_language_reads_app_info_then_the_old_app_language()
     test_every_user_reachable_error_has_cause_and_next_step()
     test_result_message_is_structured_and_open_wording_is_neutral()
     test_start_error_is_explained_for_the_page()
@@ -2106,6 +2184,7 @@ if __name__ == "__main__":
     test_a_failing_page_is_logged_once_and_the_others_still_get_posts()
     test_unexpected_start_error_is_logged_and_explained()
     test_failed_export_leaves_no_job_folder()
+    test_failed_marker_write_leaves_no_job_folder()
     test_job_folders_that_cannot_be_removed_do_not_stop_the_run()
     test_storage_and_icon_when_the_host_does_not_answer()
     test_script_shows_the_open_panel_instead_of_a_second_one()

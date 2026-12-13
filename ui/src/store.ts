@@ -176,9 +176,6 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     state.focus = { id, seq: ++focusSeq };
   };
 
-  const detectClipboard = () => {
-  };
-
   function setBusy(busy: boolean) {
     const was = state.busy;
     const active = activeId(); // read before the controls change state: they may lose focus when disabled
@@ -275,7 +272,6 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.resultVisible = true;
     }
     if ('busy' in m) setBusy(!!m.busy); // after the result is set: focus may land on Open
-    detectClipboard();
     if (m.relay) bridge.postMessage({ action: m.relay as 'finish', job: m.job ?? null });
   }
 

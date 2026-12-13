@@ -52,7 +52,7 @@ Os nomes de menu acima são os do OrcaSlicer em inglês.
 |---|---|
 | OrcaSlicer | 2.5 ou mais novo (o primeiro com plugins em Python) |
 | WebView do sistema | macOS 14.5 ou mais novo (WebKit 17.5), Windows WebView2, Linux WebKitGTK 2.44 ou mais novo |
-| Pacotes Python | `numpy` e `pillow`, instalados pelo OrcaSlicer na primeira instalação |
+| Pacotes Python | `numpy` 2.x e `pillow` 11 a 13, instalados pelo OrcaSlicer na primeira instalação |
 | Projeto | 3MF em milímetros |
 
 ## 🧰 Recursos
@@ -121,7 +121,7 @@ O espaçamento é a folga entre os contornos das peças vistos de cima e nunca f
 
 O Organizer trabalha no seu computador e não faz nenhuma conexão de rede. O painel é uma página offline embutida no arquivo do plugin, e os testes a carregam sob uma política de segurança de conteúdo que não permite conexões. O próprio OrcaSlicer baixa `numpy` e `pillow` quando o plugin é instalado pela primeira vez.
 
-Ele lê o projeto aberto pedindo ao OrcaSlicer que exporte uma cópia, com as alterações não salvas. Ele grava só na pasta de armazenamento do plugin: as cópias arrumadas (`<projeto>-arranged-<data>-<hora>-<id>.3mf`), o `settings.json` com o último espaçamento, rotação e máximo de cópias, e uma cópia do projeto em `jobs/<id>/` quando uma execução falha. Ele mantém as 10 cópias de falha mais novas e remove as com mais de 30 dias.
+Ele lê o projeto aberto pedindo ao OrcaSlicer que exporte uma cópia, com as alterações não salvas. Ele grava só na pasta de armazenamento do plugin: as cópias arrumadas (`<projeto>-arranged-<data>-<hora>-<id>.3mf`), o `settings.json` com o último espaçamento, rotação e máximo de cópias (mais um arquivo `settings.json.lock` usado enquanto ele é salvo), o ícone do painel `organizer-icon.png`, arquivos `*.tmp` temporários durante a gravação, e uma cópia do projeto em `jobs/<id>/` para cada execução. A cópia de uma execução concluída ou cancelada é removida; a de uma execução que falhou fica guardada para diagnóstico. Ele mantém as 10 cópias mais novas e remove as com mais de 30 dias.
 
 Ele nunca altera o seu arquivo de projeto original, nunca grava por cima de uma cópia arrumada anterior e nunca apaga uma. Ele pede duas permissões: threads, para trabalhar em segundo plano, e abrir programas, para pedir ao OrcaSlicer que abra a cópia arrumada.
 

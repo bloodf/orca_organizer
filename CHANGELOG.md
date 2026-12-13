@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+**Please test**
+
+- Set OrcaSlicer's language (Preferences) to one that differs from your system's, for example Russian on an English system, restart, and check that the Organizer panel and the Script's "Panel opened" message follow OrcaSlicer, not the system.
+- Start an Arrange on a large plate and untick **Activate** for the plugin while it runs. Check that no new arranged copy appears in the plugin's storage folder.
+- On a Bambu Lab H2D (or another printer whose nozzles reach different parts of the bed), arrange a full plate and check that no part lands in the strip at the left or right edge that only one nozzle reaches.
+
+- The panel now follows the language OrcaSlicer runs in. Released OrcaSlicer (2.5.0 to 2.5.3) gives its language in a different place than the one Organizer read, so the panel used the system or WebView language instead, and the Script's message was always English. (ORG-001)
+- When the arranged copy opened in the same OrcaSlicer window, the panel warned that the finished run was "not the current selection". It no longer does. (ORG-002)
+- Excluded bed areas made of several rectangles are now read the way OrcaSlicer reads them, one rectangle at a time. Before, two separate rectangles were joined into one shape that also blocked the space between them. Profiles like the Anycubic Kobra 3, whose excluded frame is not written as rectangles, keep working as before. (ORG-007)
+- On printers whose nozzles do not all reach the whole bed (for example the Bambu Lab H2D), parts are now placed only where every nozzle reaches, as OrcaSlicer's own Arrange does. (ORG-008)
+- Disabling or reloading the plugin during a run now cancels the run. Before, it kept going in the background and wrote an arranged copy that no panel showed. (ORG-009)
+- The plugin now asks OrcaSlicer for numpy 2.x and Pillow 11 to 13, the versions it is tested with, instead of whatever is newest on the day you install. (ORG-010)
+- A storage folder whose job list could not be read no longer stops every Arrange and Fill; and a run that fails right after saving its project snapshot no longer leaves the snapshot behind. (ORG-011)
+- A project whose printer settings hold a malformed bed or extruder clearance value now fails with "A setting in the project file is not a number" and what to do, instead of an unexpected error. (ORG-017)
+- Command line: `--auto` together with `--step` or `--res` is now refused instead of silently ignoring them, and a malformed `--bed` gives a usage error instead of a traceback. (ORG-017)
+- Maintenance: the tests now keep each Python module under Orca Cloud's 150 kB review limit, the release job runs every CI test, the privacy check also scans images, the page and plugin versions must match, every progress phase and job message has a translation in every language, and the docs match what the plugin does. (ORG-005, ORG-012, ORG-013, ORG-015, ORG-016)
+
 ## 0.19.1 (2026-12-11)
 
 **Please test**

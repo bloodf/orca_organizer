@@ -18,6 +18,24 @@
   "plate_missing",
   "spacing_large"
  ],
+ "phases": [
+  "fill",
+  "footprint",
+  "patterns",
+  "place",
+  "read"
+ ],
+ "job_codes": [
+  "cancelled",
+  "cancelling",
+  "done",
+  "failed",
+  "progress",
+  "reading",
+  "save_failed",
+  "saving",
+  "start_failed"
+ ],
  "cases": [
   {
    "msg": {

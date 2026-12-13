@@ -42,6 +42,6 @@ embedded page so that releases need only Python.
 
 ## Third-party code in the embedded page
 
-Vue 3 (MIT), PrimeVue 5 (PrimeUI Community License), @primeuix/themes 3.1.1 (MIT), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
+Vue 3 (MIT), PrimeVue 5 (PrimeUI Community License), @primeuix/themes 3.1.1 (PrimeUI Community License), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
 `../shape_arrange.py`, so they ship with the plugin file (`check:embedded` fails if they are stale). Dev tools
 (Vite, vitest, jsdom, TypeScript) are not shipped.
