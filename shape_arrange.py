@@ -4951,7 +4951,9 @@ class _Session:
         job = self.job
         if job is None or info.get("plate") is None:
             return ""
-        if (job.project, job.p.plate) == (info["project"], info["plate"]):
+        # The arranged copy, once open in this window, is the run's own selection too.
+        projects = (job.project, str(job.dst)) if job.state == "done" else (job.project,)
+        if info["project"] in projects and job.p.plate == info["plate"]:
             return ""
         return f"The run below is for {job.label}, not the current selection."
 

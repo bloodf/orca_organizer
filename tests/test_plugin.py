@@ -849,6 +849,10 @@ def test_context_reports_stale_runs_and_empty_projects():
         drive_page(page, log, lambda: job.state == "done", ui)
         page.on_message({"action": "poll"})
         assert log["page_posts"][-1][0]["stale"] == ""
+        log["project_path"] = str(job.dst)  # the arranged copy opened in this window: still this run's selection
+        page.on_message({"action": "poll"})
+        assert log["page_posts"][-1][0]["stale"] == "" and log["page_posts"][-1][0]["stale_ref"] is None
+        log["project_path"] = str(tmp / "My Project.3mf")
         log["plate_index"] = 0  # the user selects another plate
         page.on_message({"action": "poll"})
         stale = log["page_posts"][-1][0]["stale"]
