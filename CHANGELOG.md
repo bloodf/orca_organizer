@@ -23,7 +23,7 @@
 - A plate locked in OrcaSlicer is no longer arranged or filled. Organizer now says the plate is locked and to unlock it first, as OrcaSlicer's own Arrange does. (ORG-006)
 - After a run, the panel now says that the copy opens in a new OrcaSlicer window unless single-instance mode is on, which is OrcaSlicer's default on every system. When the open project has unsaved changes, it says how to open the copy by hand if it did not open, instead of saying the copy is not open. (ORG-003)
 - New **Saved copies** section under the controls. It shows how many arranged copies the plugin's folder holds and how much space they take, and offers to remove the ones older than 7 days after you confirm. Nothing is removed without that click, and the copy open in OrcaSlicer and the last run's copy are always kept. (ORG-014)
-- Maintenance: the tests now fail once the PrimeUI licence key in the embedded page has under six months left, so it is renewed before the panel could show PrimeVue's licence banner. The renewal date is in docs/release.md. (ORG-004)
+- Maintenance: the tests now fail once the PrimeUI licence key in the embedded page has under 90 days left, so it is renewed before the panel could show PrimeVue's licence banner. The renewal date is in docs/release.md. (ORG-004)
 
 ## 0.19.1 (2026-12-11)
 

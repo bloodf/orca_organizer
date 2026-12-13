@@ -182,7 +182,7 @@ def test_vue_component_tests_pass():
 # PrimeVue 5 checks the embedded PrimeUI key offline against the clock: once it expires (plus 30 days grace), every
 # installed copy of the page shows a red "Invalid PrimeUI License" banner. The key comes from ui-foundation; this gate
 # fails the plugin's build while there is still time to renew it there, take the new foundation and release.
-KEY_MIN_DAYS_LEFT = 183  # about six months
+KEY_MIN_DAYS_LEFT = 90  # the same window as ui-foundation's scripts/license-check.mjs
 KEY_RE = re.compile(r"(eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+")
 
 

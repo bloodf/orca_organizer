@@ -16,8 +16,9 @@
 
 PrimeUI licence key: the embedded page carries ui-foundation's PrimeUI key, which expires on 2027-11-13
 (plus 30 days grace; after that every installed copy shows PrimeVue's "Invalid PrimeUI License" banner).
-`tests/test_panel_js.py` fails once fewer than six months are left, so renew it in ui-foundation by
-**2027-05-13**: new key in `src/license.ts`, a foundation release, then the new pin and a rebuild here.
+`tests/test_panel_js.py` fails once fewer than 90 days are left (the same window as the foundation's own
+`license-check`), so renew it in ui-foundation by **2027-08-15**: new key in `src/license.ts`, a foundation release,
+then the new pin and a rebuild here.
 
 Orca Cloud publishing needs no secrets. The repository is connected to the
 plugin under **Edit plugin > GitHub publishing** on Orca Cloud, and the
