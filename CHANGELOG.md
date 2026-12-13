@@ -12,6 +12,7 @@
 - On printers whose nozzles do not all reach the whole bed (for example the Bambu Lab H2D), parts are now placed only where every nozzle reaches, as OrcaSlicer's own Arrange does. (ORG-008)
 - Disabling or reloading the plugin during a run now cancels the run. Before, it kept going in the background and wrote an arranged copy that no panel showed. (ORG-009)
 - The plugin now asks OrcaSlicer for numpy 2.x and Pillow 11 to 13, the versions it is tested with, instead of whatever is newest on the day you install. (ORG-010)
+- A storage folder whose job list could not be read no longer stops every Arrange and Fill; and a run that fails right after saving its project snapshot no longer leaves the snapshot behind. (ORG-011)
 
 ## 0.19.1 (2026-12-11)
 

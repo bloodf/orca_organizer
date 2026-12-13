@@ -1539,6 +1539,24 @@ def test_job_folders_that_cannot_be_removed_do_not_stop_the_run():
             sh.rmtree = real
         assert len(list(jobs.iterdir())) == sa_keep() + 2
         session._prune_jobs(tmp / "nowhere")  # no jobs folder yet
+        (tmp / "afile").write_bytes(b"")
+        session._prune_jobs(tmp / "afile")  # not a folder (or not listable): logged, not raised
+
+
+def test_failed_marker_write_leaves_no_job_folder():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        project = tmp / "proj.3mf"
+        t.make_project(project)
+        sa, log, pending, opened, _ = load(tmp, project)
+        marker = sa.RUNNING_FILE
+        sa.RUNNING_FILE = "missing-dir/RUNNING"  # the marker write fails after the export succeeded
+        try:
+            sa._panel.on_message({"action": "arrange", "spacing": 1})
+        finally:
+            sa.RUNNING_FILE = marker
+        assert log["posts"][-1]["error"] and sa._session.job is None
+        assert list((tmp / "storage" / "jobs").iterdir()) == []
 
 
 def sa_keep():
@@ -2157,6 +2175,7 @@ if __name__ == "__main__":
     test_a_failing_page_is_logged_once_and_the_others_still_get_posts()
     test_unexpected_start_error_is_logged_and_explained()
     test_failed_export_leaves_no_job_folder()
+    test_failed_marker_write_leaves_no_job_folder()
     test_job_folders_that_cannot_be_removed_do_not_stop_the_run()
     test_storage_and_icon_when_the_host_does_not_answer()
     test_script_shows_the_open_panel_instead_of_a_second_one()

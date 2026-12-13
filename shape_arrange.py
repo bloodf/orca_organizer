@@ -5081,6 +5081,9 @@ class _Session:
             found = [(d.stat().st_mtime, d) for d in jobs.iterdir() if d.is_dir() and d != active]
         except FileNotFoundError:
             return
+        except OSError:  # not a folder, or not listable: nothing to prune, and the run goes on
+            traceback.print_exc()
+            return
         found.sort(key=lambda t: t[0], reverse=True)
         cutoff = time.time() - JOBS_MAX_AGE
         for n, (mtime, folder) in enumerate(found):
@@ -5118,11 +5121,11 @@ class _Session:
         dst = storage / f"{base}-arranged-{time.strftime('%Y%m%d-%H%M%S')}-{job_id[:6]}.3mf"
         try:
             plater.export_3mf_copy(str(src))
+            (work / RUNNING_FILE).write_bytes(b"")
         except BaseException:
             src.unlink(missing_ok=True)
             work.rmdir()
             raise
-        (work / RUNNING_FILE).write_bytes(b"")
         job = _Job(self, job_id, p, f"{stem}, plate {p.plate}", src, dst, project)
         job.thread = threading.Thread(target=job.work, daemon=True)
         # The worker waits for this lock, so its first post follows the start. The job is announced only once its
