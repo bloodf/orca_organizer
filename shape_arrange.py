@@ -127,13 +127,15 @@ class Params:
     copies: int = MAX_COPIES  # fill: most copies to add
 
 
-def _setting(value, key: str) -> float:
-    """A number from project_settings.config, else the explained error naming the setting."""
+def _bad_setting(key):
+    return PlanError(f"Invalid project_settings.config value for {key}", "bad_settings", key=key)
+
+
+def _setting(value, key: str, minimum=-math.inf) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError):
-        raise PlanError(f"project_settings.config: {key} must be a number, got {value!r}", "bad_settings",
-                        key=key) from None
+        return _number(value, key, minimum)
+    except (ValueError, OverflowError):
+        raise _bad_setting(key) from None
 
 
 def _whole(value, key: str) -> int:
@@ -142,7 +144,7 @@ def _whole(value, key: str) -> int:
         return int(value)
     except (TypeError, ValueError):
         raise PlanError(f"model_settings.config: {key} must be a whole number, got {value!r}", "bad_settings",
-                        key=key) from None
+                        key=key, whole=True) from None
 
 
 class PlanError(ValueError):
@@ -217,12 +219,32 @@ def check_params(p: Params) -> Params:
     return p
 
 
-def check_bed(poly) -> list[tuple[float, float]]:
-    """Printable polygon as finite (x, y) mm points with a positive width and depth."""
+def check_bed(poly, *, simple=True) -> list[tuple[float, float]]:
+    """Validate a printable boundary or an exclusion with multiple rings."""
     pts = [(_number(x, "bed x", -math.inf), _number(y, "bed y", -math.inf)) for x, y in poly]
-    xs, ys = zip(*pts) if pts else ((), ())
-    if len(pts) < 3 or max(xs) - min(xs) <= 0 or max(ys) - min(ys) <= 0:
-        raise ValueError(f"bed must be a polygon with positive width and depth, got {poly!r}")
+    ring = pts[:-1] if pts and pts[0] == pts[-1] else pts
+    edges = list(zip(ring, ring[1:] + ring[:1]))
+    area = sum(x * v - y * u for (x, y), (u, v) in edges)
+    if not math.isfinite(area) or not area:
+        raise ValueError("bed must have a nonzero area")
+    if simple:
+        def side(a, b, c):
+            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+        if len(set(ring)) != len(ring):
+            raise ValueError("repeated bed vertex")
+        # Sweep left to right so detailed round beds need few intersection tests.
+        active = []
+        for a, b in sorted(sorted(edge) for edge in edges):
+            active = [(c, d) for c, d in active if d[0] >= a[0]]
+            for c, d in active:
+                if a in (c, d) or b in (c, d):
+                    continue
+                if max(a[1], b[1]) < min(c[1], d[1]) or max(c[1], d[1]) < min(a[1], b[1]):
+                    continue
+                if side(a, b, c) * side(a, b, d) <= 0 and side(c, d, a) * side(c, d, b) <= 0:
+                    raise ValueError("intersecting bed edges")
+            active.append((a, b))
     return pts
 
 
@@ -254,13 +276,16 @@ def _mat_to_3mf(m: np.ndarray) -> str:
     return " ".join(f"{v:.9g}" for v in a)
 
 
-TRANSFORM_RE = r"""(?<=\s)transform\s*=\s*(["']).*?\1"""
-COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+ATTR_RE = re.compile(r"""\s+([\w.:-]+)\s*=\s*("[^"]*"|'[^']*')""")
+COMMENT_RE = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>", re.S)
 
 
-def _attr(tag: str, name: str) -> str | None:
-    m = re.search(rf"""\s{name}\s*=\s*(["'])(.*?)\1""", tag)
-    return m.group(2) if m else None
+def _publish(tmp, out):
+    """A same-filesystem link creates the name atomically or fails without overwriting."""
+    try:
+        os.link(tmp, out)
+    except FileExistsError:
+        raise FileExistsError(f"{out} already exists; not overwriting it") from None
 
 
 def _prefixes(text: str, uri: str) -> list[str]:
@@ -383,8 +408,14 @@ class Package:
         return out
 
     def config(self) -> dict:
-        text = self._text("Metadata/project_settings.config")
-        return json.loads(text) if text else {}
+        try:
+            text = self._text("Metadata/project_settings.config")
+            cfg = json.loads(text) if text is not None else {}
+            if isinstance(cfg, dict):
+                return cfg
+        except ValueError:
+            pass
+        raise _bad_setting("project_settings.config")
 
     def clearance(self, plate: int) -> float:
         """Extra gap needed when the plate prints one object at a time ("By object").
@@ -396,11 +427,13 @@ class Package:
         seq = self.settings["plate_meta"].get(plate, {}).get("print_sequence") or cfg.get("print_sequence", "")
         if str(seq).strip().lower() != "by object":
             return 0.0
-        key = "extruder_clearance_radius" if cfg.get("extruder_clearance_radius") else "extruder_clearance_max_radius"
-        value = cfg.get(key) or 0
-        if isinstance(value, list):
-            return max((_setting(v, key) for v in value), default=0.0)
-        return _setting(value, key)
+        key = "extruder_clearance_radius"
+        if cfg.get(key) in (None, "", []):
+            key = "extruder_clearance_max_radius"
+        value = cfg.get(key)
+        if value in (None, "", []):
+            return 0.0
+        return max(_setting(v, key, 0) for v in (value if isinstance(value, list) else [value]))
 
     def prime_tower(self, plate: int, items: list[Item]) -> np.ndarray | None:
         """Prime tower footprint on `plate` as plate-local triangles (K, 3, 2), or None.
@@ -417,15 +450,16 @@ class Package:
         if len(slots) < 2 and not any(it.painted for it in printing):
             return None
 
+        if "wipe_tower_x" not in cfg and "wipe_tower_y" not in cfg:
+            return None
+
         def per_plate(key):
             v = cfg.get(key)
-            v = v if isinstance(v, list) else [v]
-            v = [x for x in v if x not in (None, "")]
-            return _number(v[plate - 1] if len(v) >= plate else v[0], key, -math.inf) if v else None
+            if isinstance(v, list):
+                v = v[plate - 1] if len(v) >= plate else None
+            return _setting(v, key)
 
         x, y = per_plate("wipe_tower_x"), per_plate("wipe_tower_y")
-        if x is None or y is None:
-            return None
         width = _number(cfg.get("prime_tower_width") or 35, "prime_tower_width", strict=True)
         brim = _number(cfg.get("prime_tower_brim_width") or 3, "prime_tower_brim_width")
         # ponytail: depth estimate = purge per tool change spread over the tower width,
@@ -447,22 +481,31 @@ class Package:
 
     def bed(self):
         """(printable polygon, [exclude polygons]) in plate-local mm."""
-        text = self._text("Metadata/project_settings.config")
-        cfg = json.loads(text) if text else {}
+        cfg = self.config()
 
         def points(values, key):
-            return [tuple(_setting(c, key) for c in str(p).split("x")) for p in values or []]
+            return [tuple(_setting(c, key) for c in str(p).split("x")) for p in values]
 
         def poly(key):
-            pts = points(cfg.get(key), key)
-            return pts if len(pts) >= 3 else None
+            values = cfg.get(key)
+            if key not in cfg or key == "bed_exclude_area" and values in (None, [], ["0x0"]):
+                return None
+            if not isinstance(values, list):
+                raise _bad_setting(key)
+            pts = points(values, key)
+            try:
+                if key == "printable_area":
+                    return check_bed(pts)
+                # Validate Orca's separate rectangles individually. A Kobra frame is one compound polygon.
+                quads = [pts[i:i+4] for i in range(0, len(pts), 4)]
+                if quads and all(_rect(q) for q in quads):
+                    return [check_bed(q) for q in quads]
+                return [check_bed(pts, simple=False)]
+            except ValueError:
+                raise _bad_setting(key) from None
 
         bed = poly("printable_area")
-        ex = poly("bed_exclude_area")
-        # OrcaSlicer reads exclude areas four points at a time (Model.cpp: "always rectangle"). A list that is not
-        # whole rectangles (Anycubic Kobra 3: an outer and an inner ring) stays one polygon, which is what it means.
-        quads = [ex[i:i + 4] for i in range(0, len(ex), 4)] if ex and len(ex) % 4 == 0 else []
-        excludes = quads if quads and all(_rect(q) for q in quads) else [ex] if ex else []
+        excludes = poly("bed_exclude_area") or []
         # Printers whose nozzles do not all reach the whole bed (Bambu Lab H2D): OrcaSlicer arranges on the area
         # every extruder reaches, or on the whole bed when they share none. The rest of the bed is excluded here,
         # so the plate keeps its size and place.
@@ -479,41 +522,38 @@ class Package:
                 excludes += [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in strips if a < c and b < d]
         return bed, excludes
 
-    def _item_spans(self) -> list[tuple[int, int]]:
-        """(start, end) of every <build><item> tag in main_text; comments ignored.
-
-        The tags are found in the text so untouched bytes stay as they are. Names may carry
-        any prefix bound to the 3MF core namespace. The result is checked against the XML
-        parser; if they disagree (e.g. a prefix redeclared to another namespace) the file is
-        refused rather than edited at the wrong place.
-        """
+    def _item_spans(self):
+        """Pair each parsed build item with its start tag for byte-preserving edits."""
         if self._spans is not None:
             return self._spans
-        text = COMMENT_RE.sub(lambda m: " " * len(m.group(0)), self.main_text)
+        text = COMMENT_RE.sub(lambda m: " " * len(m[0]), self.main_text)
         prefixes = _prefixes(text, CORE[1:-1])
         qname = "(" + "|".join(re.escape(f"{p}:") if p else "" for p in prefixes) + ")"
         b = re.search(rf"<{qname}build\b(?:[^>]*?/>|.*?</\1build\s*>)", text, re.S) if prefixes else None
         if not b:
             raise PlanError("3MF has no <build> section in the core namespace", "no_build")
-        self._core_prefix = b.group(1)
-        spans = [(b.start() + m.start(), b.start() + m.end())
-                 for m in re.finditer(rf"<{re.escape(b.group(1))}item\b[^>]*>", b.group(0))]
-        build = self._tree(self.main_name).find(CORE + "build")
-        parsed = [i.get("objectid") for i in build.findall(CORE + "item")] if build is not None else []
-        if [_attr(self.main_text[s:e], "objectid") for s, e in spans] != parsed:
-            raise PlanError("3MF <build> section uses an XML layout this plugin cannot edit safely "
-                            "(namespace prefixes redeclared inside it?)", "build_layout")
+        self._core_prefix = b[1]
+        tags = list(re.finditer(rf"""<{re.escape(b[1])}item\b(?:[^"'<>]|"[^"]*"|'[^']*')*>""", b[0]))
+        nodes = self._tree(self.main_name).findall(CORE + "build/" + CORE + "item")
+        spans = []
+        for tag, node in zip(tags, nodes):
+            keys = ("objectid", "transform", "printable")
+            attrs = "".join(m[0] for m in ATTR_RE.finditer(tag[0]) if m[1] in keys)
+            if ET.fromstring("<x" + attrs + "/>").attrib != {k: node.get(k) for k in keys if k in node.attrib}:
+                break
+            spans.append((b.start() + tag.start(), b.start() + tag.end(), node))
+        if len(spans) != len(tags) or len(spans) != len(nodes):
+            raise PlanError("3MF <build> section uses an XML layout this plugin cannot edit safely", "build_layout")
         self._spans = spans
         return spans
 
     def items(self) -> list[Item]:
         out = []
-        for i, (a, b) in enumerate(self._item_spans()):
-            tag = self.main_text[a:b]
-            oid = _attr(tag, "objectid")
-            item = Item(i, oid, _mat_from_3mf(_attr(tag, "transform")),
+        for i, (_, _, node) in enumerate(self._item_spans()):
+            oid = node.get("objectid")
+            item = Item(i, oid, _mat_from_3mf(node.get("transform")),
                         name=self.settings["names"].get(oid, f"object {oid}"),
-                        printable=_attr(tag, "printable") != "0")
+                        printable=_flag(node.get("printable", "1"), "printable"))
             self._collect(self.main_name, oid, item.transform, item.parts, oid, item=item)
             out.append(item)
         return out
@@ -540,33 +580,45 @@ class Package:
             self._collect(sub_file, c.get("objectid"), sub_mat, parts, top_oid, c.get("objectid"), item)
 
     def write(self, out: Path, new_transforms: dict[int, np.ndarray], added=(), plate: int = 1,
-              overwrite: bool = True):
-        """Write a copy with new item transforms; `added` = [(object id, transform)] new instances.
-
-        Goes through a unique temporary file, so a failed write leaves no partial output and
-        an existing `out` untouched. With overwrite=False an existing `out` is an error.
-        The package is closed afterwards, whatever happens.
-        """
+              overwrite: bool = True, *, stage=None):
+        """Write and close. A job owns its private stage, including cleanup after interruption."""
         out = Path(out)
-        tmp = out.with_name(f"{out.name}.{uuid.uuid4().hex[:8]}.tmp")
+        tmp = stage if stage else out.with_name(f"{uuid.uuid4().hex}.tmp")
+        created = False
         try:
-            if not overwrite and out.exists():
+            if not stage and not overwrite and out.exists():
                 raise FileExistsError(f"{out} already exists; not overwriting it")
             replaced = {self.main_name: self._add_items(self._replace_transforms(new_transforms), added)}
             settings = self._text("Metadata/model_settings.config")
             if added and settings is not None:
                 replaced["Metadata/model_settings.config"] = self._add_plate_instances(settings, added, plate)
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            try:
+                root = ET.fromstring(replaced[self.main_name])
+                if len(replaced) > 1:
+                    _xml(replaced["Metadata/model_settings.config"])
+            except ET.ParseError as e:
+                raise PlanError(f"Invalid output XML: {e}", "build_layout") from e
+            expected = [(n.get("objectid"), _mat_to_3mf(new_transforms[i]) if i in new_transforms else n.get("transform"))
+                        for i, (_, _, n) in enumerate(self._item_spans())]
+            expected.extend((oid, _mat_to_3mf(m)) for oid, m in added)
+            if [(n.get("objectid"), n.get("transform")) for n in root.findall(CORE + "build/" + CORE + "item")] != expected:
+                raise PlanError("Output XML does not match the arrangement", "build_layout")
+            with zipfile.ZipFile(tmp, "x", zipfile.ZIP_DEFLATED) as zout:
+                created = True
                 for info in self.zip.infolist():
                     data = replaced[info.filename].encode("utf-8") if info.filename in replaced else self.zip.read(info)
                     zout.writestr(info, data)
             self.zip.close()  # Windows cannot replace a file that is still open
-            if not overwrite and out.exists():
-                raise FileExistsError(f"{out} already exists; not overwriting it")
-            tmp.replace(out)
+            if stage:
+                return
+            if overwrite:
+                tmp.replace(out)
+            else:
+                _publish(tmp, out)
         finally:
             self.zip.close()
-            tmp.unlink(missing_ok=True)
+            if created and not stage:
+                tmp.unlink(missing_ok=True)
 
     def _add_items(self, text: str, added) -> str:
         """Append one <build><item> per new instance (Orca reads instances in build order)."""
@@ -582,7 +634,7 @@ class Package:
         ends = list(re.finditer(rf"</{re.escape(core)}build\s*>", clean))
         if ends:
             end = ends[-1].start()
-            return text[:end].rstrip() + tags + "\n " + text[end:]
+            return text[:end] + tags + "\n " + text[end:]
         empty = re.search(rf"<{re.escape(core)}build\b[^>]*?(\s*/>)", clean)  # <build/>
         a, b = empty.span(1)
         return text[:a] + ">" + tags + f"\n </{core}build>" + text[b:]
@@ -590,10 +642,12 @@ class Package:
     def _add_plate_instances(self, text: str, added, plate: int) -> str:
         """Register new instances on `plate` in model_settings.config."""
         counts: dict[str, int] = {}
-        for a, b in self._item_spans():
-            oid = _attr(self.main_text[a:b], "objectid")
+        for _, _, node in self._item_spans():
+            oid = node.get("objectid")
             counts[oid] = counts.get(oid, 0) + 1
-        next_id = max([int(v) for v in re.findall(r'key="identify_id" value="(\d+)"', text)] or [0]) + 1
+        root = _xml(text)
+        next_id = max((int(m.get("value")) for m in root.iter("metadata") if m.get("key") == "identify_id"
+                       and (m.get("value") or "").isdigit()), default=0) + 1
         entries = []
         for oid, _ in added:
             entries.append(f'    <model_instance>\n      <metadata key="object_id" value="{oid}"/>\n'
@@ -601,24 +655,31 @@ class Package:
                            f'      <metadata key="identify_id" value="{next_id}"/>\n    </model_instance>\n')
             counts[oid] = counts.get(oid, 0) + 1
             next_id += 1
-        for m in re.finditer(r"<plate>.*?</plate>", text, re.S):
-            if re.search(rf'key="plater_id" value="{plate}"', m.group(0)):
-                end = m.end() - len("</plate>")
-                return text[:end] + "".join(entries) + "  " + text[end:]
-        if "<plate>" not in text:  # no plate list: Orca puts every item on plate 1
+        clean = COMMENT_RE.sub(lambda m: " " * len(m[0]), text)
+        ends = list(re.finditer(r"</plate\s*>", clean))
+        plates = list(root.iter("plate"))
+        if not plates:
             return text
+        if len(ends) == len(plates):
+            for i, node in enumerate(plates):
+                meta = {m.get("key"): m.get("value") for m in node.findall("metadata")}
+                if _whole(meta.get("plater_id", i + 1), "plater_id") == plate:
+                    end = ends[i].start()
+                    return text[:end] + "".join(entries) + "  " + text[end:]
         raise PlanError(f"plate {plate} not found in model_settings.config", "plate_missing", plate=plate)
 
     def _replace_transforms(self, new: dict[int, np.ndarray]) -> str:
         text = self.main_text
-        for i, (a, b) in reversed(list(enumerate(self._item_spans()))):
+        for i, (a, b, _) in reversed(list(enumerate(self._item_spans()))):
             if i not in new:
                 continue
-            tag, value = text[a:b], f'transform="{_mat_to_3mf(new[i])}"'
-            if re.search(TRANSFORM_RE, tag):
-                tag = re.sub(TRANSFORM_RE, value, tag)
+            tag, value = text[a:b], _mat_to_3mf(new[i])
+            attr = next((m for m in ATTR_RE.finditer(tag) if m[1] == "transform"), None)
+            if attr:
+                tag = tag[:attr.start(2) + 1] + value + tag[attr.end(2) - 1:]
             else:
-                tag = re.sub(r"\s*(/?>)$", f" {value} \\1", tag)
+                pos = -2 if tag.endswith("/>") else -1
+                tag = tag[:pos] + f' transform="{value}"' + tag[pos:]
             text = text[:a] + tag + text[b:]
         return text
 
@@ -783,15 +844,19 @@ def _z_angle(transform: np.ndarray) -> float:
     return math.degrees(math.atan2(transform[1, 0], transform[0, 0]))
 
 
-def _center(item: Item) -> np.ndarray:
-    """Center of the item's XY bounding box, world coordinates."""
+def _xy_box(item: Item):
     xy = np.concatenate([v[:, :2] for v, _ in item.parts])
-    return (xy.min(0) + xy.max(0)) / 2
+    return xy.min(0), xy.max(0)
+
+
+def _center(item: Item) -> np.ndarray:
+    lo, hi = _xy_box(item)
+    return (lo + hi) / 2
 
 
 def _footprint_key(item: Item):
     """Items with equal keys have the same footprints: same object, same transform up to translation."""
-    return item.object_id, tuple(np.round(item.transform[:3, :3], 4).ravel())
+    return item.object_id, item.transform[:3, :3].tobytes()
 
 
 def _shapes(item: Item, p: Params, tick=None):
@@ -980,8 +1045,8 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
         # originals first: never trade a placed part for copies
         if alt and (len(alt[0]), len(alt[2])) > (len(placed), 0):
             placed, failed, copies, bbox = alt
-        elif p.fill and not failed:  # ponytail: greedy fill only as fallback, it is the slow path
-            copies = _fill(prepared, occ, bbox, progress, p.copies)
+        elif p.fill and placed:
+            copies = _fill([e for e in prepared if e[0].index in placed], occ, bbox, progress, p.copies)
     if failed or (p.fill and len(copies) < p.copies):
         # Lattice area is only a proxy: an equally populated orthogonal grid can leave room
         # for more parts in its remaining band. Compare complete layouts, not tile density.
@@ -1271,8 +1336,9 @@ def _pattern_layout(prepared, group, blocked, p: Params, spots, progress=None):
     others = rest + [e for e in prepared if all(e is not g for g in group)]
     more, failed, bbox, occ = _place(others, occ, bbox, progress)  # originals before any copies
     placed.update(more)
-    if p.fill and not failed:  # same round-robin as the greedy fill; the pattern only guides the lead's turns
-        copies = _fill(prepared, occ, bbox, progress, p.copies, (lead, center, spots[len(group):], fits))
+    if p.fill and placed:
+        pattern = (lead, center, spots[len(group):], fits) if lead.index in placed else None
+        copies = _fill([e for e in prepared if e[0].index in placed], occ, bbox, progress, p.copies, pattern)
     return placed, failed, copies, bbox
 
 
@@ -1588,18 +1654,12 @@ def plate_origin(plate: int, n_plates: int, bed_w: float, bed_h: float) -> np.nd
 
 
 def _plate_of(item: Item, poly, n_plates: int) -> int | None:
-    """1-based plate an item sits on, by position, as Orca decides it; None if on no plate.
-
-    Orca (PartPlateList::reload_all_objects) gives each instance to the first plate whose area its
-    bounding box touches. The <model_instance> lists in model_settings.config are not used for this:
-    Orca keeps only one entry per object when loading and rebuilds the plates from positions, and
-    the lists it writes go stale for objects with several instances (wrong plate, instance ids
-    that no longer exist), so trusting them left instances on the plate unmoved and in the way.
+    """Orca's PartPlateList::reload_all_objects uses the first plate touching the bounds.
+    Saved model_instance lists go stale after instance edits, so ownership follows position.
     """
     if not item.parts:
         return None
-    xy = np.concatenate([v[:, :2] for v, _ in item.parts])
-    lo, hi = xy.min(0), xy.max(0)
+    lo, hi = _xy_box(item)
     xs, ys = zip(*poly)
     bed_lo, bed_hi = np.array([min(xs), min(ys)]), np.array([max(xs), max(ys)])
     for plate in range(1, max(1, n_plates) + 1):
@@ -1636,7 +1696,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     if progress:
         progress(0, 1, Phase("Reading project", "read", counted=False))
     poly, excludes = pkg.bed()
-    poly = check_bed(poly or bed or DEFAULT_BED)
+    poly = poly or check_bed(bed or DEFAULT_BED)
     items = everything = pkg.items()
 
     plates = pkg.settings["plates"]
@@ -1656,8 +1716,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
 
     clearance = pkg.clearance(p.plate)
     if clearance > 0:  # by object: Orca measures the clearance between convex hulls, not outlines
-        items = [replace(it, parts=_hull_parts(it.parts)) if it.parts else it for it in items]
-        movable = [it for it in items if it.index in {m.index for m in movable}]
+        movable = [replace(it, parts=_hull_parts(it.parts)) for it in movable]
     from_clearance = clearance > p.spacing
     if from_clearance:
         p = replace(p, spacing=clearance)
@@ -1674,8 +1733,17 @@ def _plan(pkg: Package, p: Params, bed, progress):
                         "spacing_large", spacing=p.spacing, limit=limit)
     origin = plate_origin(p.plate, max(1, len(plates)), max(xs) - min(xs), max(ys) - min(ys))
     moving = {it.index for it in movable}
-    obstacles = [_silhouette(it.parts) - origin for it in items if it.index not in moving and it.parts]
-    obstacles = [t for t in obstacles if len(t)]
+
+    # Ownership selects what moves. Every stationary footprint crossing the bed blocks it,
+    # including the part of a neighbouring plate's object that the grid clips to this plate.
+    obstacles, taken = [], []
+    for it in everything:
+        if it.index in moving or not it.parts:
+            continue
+        lo, hi = _xy_box(it)
+        taken.append((lo, hi))
+        if (lo <= origin + [max(xs), max(ys)]).all() and (hi >= origin + [min(xs), min(ys)]).all():
+            obstacles.append(_silhouette(_hull_parts(it.parts) if clearance else it.parts) - origin)
     tower = pkg.prime_tower(p.plate, items)
     if tower is not None:
         obstacles.append(tower)
@@ -1695,7 +1763,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     if failed and p.refine:
         # finer grid; coarser angles keep it affordable, but step 0 (no rotation) stays 0
         moves2, failed2, added2 = run(replace(p, res=p.res / 2, step=max(p.step, 15.0) if p.step > 0 else 0.0))
-        if len(failed2) < len(failed):
+        if (len(moves2), len(added2)) > (len(moves), len(added)):
             moves, failed, added = moves2, failed2, added2
 
     by_index = {it.index: it for it in movable}
@@ -1703,13 +1771,9 @@ def _plan(pkg: Package, p: Params, bed, progress):
     copies = [(it.object_id, d @ it.transform) for it, d in added]
     # parts that did not fit go in a row above the plate grid, where no plate is, clear of every part
     # that stays put (parked by an earlier run, or left over from another plate in this column)
-    def xy_box(it):
-        xy = np.concatenate([v[:, :2] for v, _ in it.parts])
-        return xy.min(0), xy.max(0)
-    taken = [xy_box(it) for it in everything if it.index not in moving and it.parts]
     gap, top = max(p.spacing, 5), max(ys) + 10
     for it in failed:
-        lo, hi = xy_box(it)
+        lo, hi = _xy_box(it)
         size, x = hi - lo, origin[0] + min(xs)
         while True:  # slide right past whatever is in the way; x only grows, so this ends
             hit = [b for b in taken if b[0][0] < x + size[0] + gap and x < b[1][0] + gap
@@ -1720,9 +1784,13 @@ def _plan(pkg: Package, p: Params, bed, progress):
         new[it.index] = _delta(0, lo, np.array([x, top])) @ it.transform
         taken.append((np.array([x, top]), np.array([x, top]) + size))
     by_object: dict[str, int] = {}
+    names = {it.object_id: it.name for it in movable}
+    if len(set(names.values())) < len(names):
+        names = {oid: f"{name} (#{oid})" for oid, name in names.items()}
     for it, _ in added:
-        by_object[it.name] = by_object.get(it.name, 0) + 1
-    report = {"placed": len(moves), "unplaced": [it.name for it in failed], "spacing": p.spacing,
+        name = names[it.object_id]
+        by_object[name] = by_object.get(name, 0) + 1
+    report = {"placed": len(moves), "unplaced": [names[it.object_id] for it in failed], "spacing": p.spacing,
               "added": len(added), "added_by_object": by_object, "plate": p.plate,
               "prime_tower": tower is not None}
     return (new, copies), report
@@ -5698,7 +5766,7 @@ if __name__ == "__main__":
 
     def bed_size(text):
         try:
-            w, h = (float(v) for v in text.lower().split("x"))
+            w, h = (_number(v, "bed", strict=True) for v in text.lower().split("x"))
         except ValueError:
             raise argparse.ArgumentTypeError(f"expected WxH in mm, e.g. 270x270, got {text!r}") from None
         return [(0, 0), (w, 0), (w, h), (0, h)]
