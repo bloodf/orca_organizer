@@ -74,6 +74,8 @@ settings and other plates are kept.
    that packs best. All angles are screened on a coarse grid, and the best 8
    are re-checked at full precision. If parts are left over, the plate is retried once on a finer
    0.25 mm grid, which lets tight shapes interlock.
+   A plate locked in OrcaSlicer (Lock current plate) is not arranged or
+   filled, the same as OrcaSlicer's own Arrange: unlock it first.
    **Fill plate N** does the same, then keeps adding copies of
    the plate's objects, one object at a time in turn, until nothing more
    fits. The turns also apply when copies of one object are tiled in a
@@ -103,8 +105,10 @@ started, also after OrcaSlicer restarts (`settings.json` in the plugin's
 storage folder).
 
 Each run is saved as `<project>-arranged-<date>-<time>-<id>.3mf` in the
-plugin's storage folder, so earlier results stay. The plugin does not delete
-them; remove old ones by hand when you no longer need them. A run that fails
+plugin's storage folder, so earlier results stay. The plugin never deletes
+one by itself. **Saved copies** under the controls shows how many there are
+and their size, and **Remove copies older than 7 days** removes those after
+a confirmation, never the copy open in OrcaSlicer or the last run's. A run that fails
 keeps its project snapshot in `jobs/<id>/` of that folder for diagnosis; the
 plugin keeps the 10 newest of those and removes any older than 30 days when
 the next run starts.
@@ -203,6 +207,10 @@ Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
   export, which runs on its UI thread, so a very large project can pause the
   window briefly when a run starts. The arranged copy is written in the
   background.
-- On Windows the arranged copy may open in a second OrcaSlicer window unless
-  single-instance mode is on. If no launcher is found, the panel shows the
+- The arranged copy opens in a new OrcaSlicer window on macOS, Windows and
+  Linux unless single-instance mode is on (OrcaSlicer's default is off). The
+  host offers plugins no call to load a project into the current window, so
+  the plugin asks the OS to open the file. When the current window has
+  unsaved changes the panel says how to open the copy by hand if it did not
+  open. If no launcher is found, the panel shows the
   file path to open by hand.

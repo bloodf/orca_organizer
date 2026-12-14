@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue';
 import { showToast } from '@orca-plugins/ui-foundation/src/components/toast';
 import { localeOf, numberFormat, pickLang, strings, type Lang } from './messages';
-import { MAX_COPIES, type Bridge, type Ctx, type HostMessage, type Prefs, type Requirement, type Rotation, type StaleRef } from './protocol';
+import { MAX_COPIES, type Bridge, type Copies, type Ctx, type HostMessage, type Prefs, type Removed, type Requirement, type Rotation, type StaleRef } from './protocol';
 import { describe, jobRef, splitLines, translate, type StatusLine, type StatusSource, type StatusView } from './status';
 
 const BUSY_POLL_MS = 1000;
@@ -53,6 +53,7 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     validation: false, // a local input error: shown over whatever the plugin says, until the input changes
     focus: null as { id: FocusId; seq: number } | null,
     requirements: [] as Requirement[], // from the plugin; empty until the first sync
+    saved: null as Copies | null, // the arranged copies in the plugin's folder; null until the plugin knows
     rechecking: false,
   });
 
@@ -214,6 +215,8 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.rechecking = retrying;
     }
     if (m.prefs && !prefsApplied && !state.busy) applyPrefs(m.prefs);
+    if ('copies' in m) state.saved = m.copies ?? null;
+    if (m.removed) copiesRemoved(m.removed);
     // Arrange or Fill was just pressed: a sync about the same (or no) job, with nothing running, answers a poll sent
     // before it (the reply to the request is its start, a start_failed or, with a run already going, a busy sync).
     // It must not end "Starting…" or drop a Cancel pressed meanwhile.
@@ -336,6 +339,17 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     requestFocus('spacing');
   }
 
+  /** After the user confirmed: the plugin removes the copies older than `saved.days` and answers with `removed`. */
+  function removeCopies() {
+    bridge.postMessage({ action: 'remove_copies' });
+  }
+
+  function copiesRemoved(r: Removed) {
+    if (r.failed) showToast({ tone: 'warn', title: s.value.savedFailed({ failed: r.failed }), key: 'copies' });
+    else if (r.count) showToast({ tone: 'success', title: s.value.savedRemoved({ count: r.count, bytes: r.bytes }), key: 'copies' });
+    else showToast({ tone: 'info', title: s.value.savedNothing, key: 'copies' });
+  }
+
   /** Check again: the plugin retries loading what is missing and answers with a sync. */
   function recheck() {
     state.rechecking = true;
@@ -392,7 +406,7 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
 
   return {
     state, lang, s, t, loading, ctxText, ctxProblem, ctxDetail, goLabel, fillLabel, staleText, missing, blockedText, blockedBy, empty, plateText, projectName, statusView, progress, hasCount, percent, countText, jobView, result,
-    run, setSpacing, setRotation, setCopies, cancel, open, pathCopied, again, recheck, retry, start, stop, onMessage,
+    run, setSpacing, setRotation, setCopies, cancel, open, pathCopied, again, recheck, removeCopies, retry, start, stop, onMessage,
   };
 }
 

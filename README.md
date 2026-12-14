@@ -121,7 +121,7 @@ Organizer works on your computer and makes no network connection. The panel is o
 
 It reads the open project by asking OrcaSlicer to export a copy of it, unsaved changes included. It writes only to the plugin's storage folder: the arranged copies (`<project>-arranged-<date>-<time>-<id>.3mf`), `settings.json` with the last spacing, rotation and copy limit (plus a `settings.json.lock` file used while saving it), the panel icon `organizer-icon.png`, short-lived `*.tmp` files while saving, and a project snapshot in `jobs/<id>/` for each run. The snapshot of a finished or cancelled run is removed; a failed run's is kept for diagnosis. It keeps the 10 newest snapshots and removes any older than 30 days.
 
-It never modifies your original project file, never overwrites an earlier arranged copy and never deletes one. It asks for two permissions: threads, to work in the background, and launch, to ask OrcaSlicer to open the arranged copy.
+It never modifies your original project file, never overwrites an earlier arranged copy and deletes one only when you ask (see below). It asks for two permissions: threads, to work in the background, and launch, to ask OrcaSlicer to open the arranged copy.
 
 The footprint is the model's geometry only. Part brims, supports, skirts and travel moves are not included, and the prime tower is an estimate. The result is an arrangement, not a print check.
 
@@ -166,7 +166,7 @@ The tab needs an OrcaSlicer with plugin pages, and the number of visible tabs is
 <details>
 <summary>Where are the arranged copies, and can I delete them?</summary>
 
-In the plugin's storage folder. The result shows the full path, and <b>Copy path</b> copies it. The plugin does not delete arranged copies, so remove old ones by hand when you no longer need them.
+In the plugin's storage folder. The result shows the full path, and <b>Copy path</b> copies it. <b>Saved copies</b>, under the Organizer's controls, shows how many copies the folder holds and their size. <b>Remove copies older than 7 days</b> removes those after you confirm; newer copies and the copy open in OrcaSlicer stay. The plugin never removes a copy on its own.
 </details>
 
 <details>
@@ -182,9 +182,9 @@ Brims, supports and skirts are not included in the footprint. The prime tower's 
 </details>
 
 <details>
-<summary>On Windows the arranged copy opened in a second OrcaSlicer window.</summary>
+<summary>The arranged copy opened in a second OrcaSlicer window.</summary>
 
-That happens unless single-instance mode is on. If no launcher is found, the panel shows the file path so you can open it by hand.
+That is OrcaSlicer's default on macOS, Windows and Linux: a project opened from outside goes to a new window unless single-instance mode is on (Preferences). Your original project stays open, unchanged, in the first window. OrcaSlicer offers plugins no way to load a project into the current window yet. If no launcher is found, the panel shows the file path so you can open it by hand.
 </details>
 
 <details>

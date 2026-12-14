@@ -5,6 +5,8 @@
 **Please test**
 
 - Set OrcaSlicer's language (Preferences) to one that differs from your system's, for example Russian on an English system, restart, and check that the Organizer panel and the Script's "Panel opened" message follow OrcaSlicer, not the system.
+- Lock a plate in OrcaSlicer and click Arrange or Fill for it: the panel says the plate is locked. Unlock it and run again.
+- Open **Saved copies** under the controls. Check that the count and size look right, then remove copies older than 7 days and confirm. Only those disappear from the plugin's folder.
 - Start an Arrange on a large plate and untick **Activate** for the plugin while it runs. Check that no new arranged copy appears in the plugin's storage folder.
 - On a Bambu Lab H2D (or another printer whose nozzles reach different parts of the bed), arrange a full plate and check that no part lands in the strip at the left or right edge that only one nozzle reaches.
 
@@ -18,6 +20,10 @@
 - A project whose printer settings hold a malformed bed or extruder clearance value now fails with "A setting in the project file is not a number" and what to do, instead of an unexpected error. (ORG-017)
 - Command line: `--auto` together with `--step` or `--res` is now refused instead of silently ignoring them, and a malformed `--bed` gives a usage error instead of a traceback. (ORG-017)
 - Maintenance: the tests now keep each Python module under Orca Cloud's 150 kB review limit, the release job runs every CI test, the privacy check also scans images, the page and plugin versions must match, every progress phase and job message has a translation in every language, and the docs match what the plugin does. (ORG-005, ORG-012, ORG-013, ORG-015, ORG-016)
+- A plate locked in OrcaSlicer is no longer arranged or filled. Organizer now says the plate is locked and to unlock it first, as OrcaSlicer's own Arrange does. (ORG-006)
+- After a run, the panel now says that the copy opens in a new OrcaSlicer window unless single-instance mode is on, which is OrcaSlicer's default on every system. When the open project has unsaved changes, it says how to open the copy by hand if it did not open, instead of saying the copy is not open. (ORG-003)
+- New **Saved copies** section under the controls. It shows how many arranged copies the plugin's folder holds and how much space they take, and offers to remove the ones older than 7 days after you confirm. Nothing is removed without that click, and the copy open in OrcaSlicer and the last run's copy are always kept. (ORG-014)
+- Maintenance: the tests now fail once the PrimeUI licence key in the embedded page has under 90 days left, so it is renewed before the panel could show PrimeVue's licence banner. The renewal date is in docs/release.md. (ORG-004)
 
 ## 0.19.1 (2026-12-11)
 

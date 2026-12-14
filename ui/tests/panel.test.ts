@@ -375,7 +375,7 @@ describe('result', () => {
     expect(panel.status().split('\n')[0]).toBe('Placed 1 object.'); // the card names the project and the plate
     expect(panel.status()).toMatch(/Filled the plate with 1 extra copy \(block ×1\)\./);
     // Was it opened? One line under the buttons says the plugin already asked, so the button is the second try.
-    expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy.');
+    expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('pending'); // asked, not known to be open: never "ok"
     expect(panel.text('[data-test="saved-open"]')).toBe('Open again');
     expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(true); // asked: Open is no longer the step to do
@@ -411,7 +411,7 @@ describe('result', () => {
     expect(panel.text('#open-status')).toBe('Finished while the panel was closed. The copy is not open yet.');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();
     await result('dirty');
-    expect(panel.text('#open-status')).toBe('OrcaSlicer has unsaved changes: save or discard them, then open the copy.');
+    expect(panel.text('#open-status')).toBe('If the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('warn');
     expect(panel.text('[data-test="saved-open"]')).toBe('Open in OrcaSlicer');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();
@@ -1193,5 +1193,59 @@ describe('requirements', () => {
     panel = await mountPanel({ language: 'de-DE' });
     await panel.deliver(sync({ ctx: CTX, text: 'EN', error: true, msg: { code: 'start_failed', cause: { code: 'missing_requirements', names: 'numpy' }, detail: 'd' } }));
     expect(panel.status()).toContain('Anordnen und Füllen benötigen numpy');
+  });
+});
+
+describe('saved copies (ORG-014)', () => {
+  const COPIES = { count: 4, bytes: 1_500_000, old: 2, old_bytes: 300_000, days: 7 };
+
+  it('says nothing until the plugin has copies', async () => {
+    panel = await mountPanel();
+    await panel.deliver({ sync: true, ctx: CTX, copies: null });
+    expect(panel.q('#saved')).toBeNull();
+    await panel.deliver({ sync: true, ctx: CTX, copies: { ...COPIES, count: 0, bytes: 0, old: 0, old_bytes: 0 } });
+    expect(panel.q('#saved')).toBeNull();
+  });
+
+  it('lists count and size, and removes old copies only after the user confirms', async () => {
+    panel = await mountPanel();
+    await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
+    expect(panel.text('#saved .oui-disclosure-title')).toBe('Saved copies');
+    expect(panel.text('#saved .oui-disclosure-meta')).toBe('4 copies, 1.5 MB');
+    const remove = panel.q<HTMLButtonElement>('#saved-remove')!;
+    expect(remove.textContent!.trim()).toBe('Remove copies older than 7 days (2)');
+    panel.take();
+    remove.click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([]); // the click only asks
+    expect(document.body.textContent).toContain("This removes 2 copies older than 7 days (0.3 MB) from the plugin's folder. They cannot be restored.");
+    (document.querySelector('[data-dlg="cancel"]') as HTMLButtonElement).click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([]); // kept
+    remove.click();
+    await panel.flush();
+    (document.querySelector('[data-dlg="confirm"]') as HTMLButtonElement).click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([{ action: 'remove_copies' }]);
+    await panel.deliver({ removed: { count: 2, bytes: 300_000, failed: 0 }, copies: { ...COPIES, count: 2, bytes: 1_200_000, old: 0, old_bytes: 0 } });
+    expect(panel.text(`${TOAST}[data-toast-tone=success] strong`)).toBe('Removed 2 copies (0.3 MB).');
+    expect(panel.q('#saved-remove')).toBeNull();
+    expect(panel.text('#saved-none')).toBe('No copy is older than 7 days.');
+  });
+
+  it('says when a copy could not be removed', async () => {
+    panel = await mountPanel();
+    await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
+    await panel.deliver({ removed: { count: 1, bytes: 100_000, failed: 1 }, copies: { ...COPIES, old: 1 } });
+    expect(panel.text(`${TOAST}[data-toast-tone=warn] strong`)).toBe('1 copy could not be removed. Close it in other programs and try again.');
+    await panel.deliver({ removed: { count: 0, bytes: 0, failed: 0 }, copies: COPIES });
+    expect(panel.text(`${TOAST}[data-toast-tone=info] strong`)).toBe('Nothing was removed.');
+  });
+
+  it('is written in the page language', async () => {
+    panel = await mountPanel({ language: 'ru-RU' });
+    await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
+    expect(panel.text('#saved .oui-disclosure-meta')).toBe('4 копии, 1,5 МБ');
+    expect(panel.text('#saved-remove')).toBe('Удалить копии старше 7 дней (2)');
   });
 });

@@ -123,7 +123,7 @@ O Organizer trabalha no seu computador e não faz nenhuma conexão de rede. O pa
 
 Ele lê o projeto aberto pedindo ao OrcaSlicer que exporte uma cópia, com as alterações não salvas. Ele grava só na pasta de armazenamento do plugin: as cópias arrumadas (`<projeto>-arranged-<data>-<hora>-<id>.3mf`), o `settings.json` com o último espaçamento, rotação e máximo de cópias (mais um arquivo `settings.json.lock` usado enquanto ele é salvo), o ícone do painel `organizer-icon.png`, arquivos `*.tmp` temporários durante a gravação, e uma cópia do projeto em `jobs/<id>/` para cada execução. A cópia de uma execução concluída ou cancelada é removida; a de uma execução que falhou fica guardada para diagnóstico. Ele mantém as 10 cópias mais novas e remove as com mais de 30 dias.
 
-Ele nunca altera o seu arquivo de projeto original, nunca grava por cima de uma cópia arrumada anterior e nunca apaga uma. Ele pede duas permissões: threads, para trabalhar em segundo plano, e abrir programas, para pedir ao OrcaSlicer que abra a cópia arrumada.
+Ele nunca altera o seu arquivo de projeto original, nunca grava por cima de uma cópia arrumada anterior e só apaga uma quando você pede (veja abaixo). Ele pede duas permissões: threads, para trabalhar em segundo plano, e abrir programas, para pedir ao OrcaSlicer que abra a cópia arrumada.
 
 O contorno é só a geometria do modelo. Brim, suportes, skirt e movimentos de deslocamento não entram na conta, e a torre de limpeza é uma estimativa. O resultado é uma arrumação, não uma verificação de impressão.
 
@@ -168,7 +168,7 @@ A aba precisa de um OrcaSlicer com páginas de plugin, e o número de abas visí
 <details>
 <summary>Onde ficam as cópias arrumadas, e posso apagá-las?</summary>
 
-Na pasta de armazenamento do plugin. O resultado mostra o caminho completo, e <b>Copiar caminho</b> o copia. O plugin não apaga as cópias arrumadas, então remova as antigas à mão quando não precisar mais delas.
+Na pasta de armazenamento do plugin. O resultado mostra o caminho completo, e <b>Copiar caminho</b> o copia. <b>Cópias salvas</b>, abaixo dos controles do Organizer, mostra quantas cópias a pasta tem e o tamanho delas. <b>Remover cópias com mais de 7 dias</b> remove essas cópias depois que você confirma; as mais novas e a cópia aberta no OrcaSlicer ficam. O plugin nunca remove uma cópia sozinho.
 </details>
 
 <details>
@@ -184,9 +184,9 @@ Brim, suportes e skirt não entram no contorno. A área da torre de limpeza fica
 </details>
 
 <details>
-<summary>No Windows a cópia arrumada abriu em uma segunda janela do OrcaSlicer.</summary>
+<summary>A cópia arrumada abriu em uma segunda janela do OrcaSlicer.</summary>
 
-Isso acontece quando o modo de instância única está desligado. Se nenhum executável for encontrado, o painel mostra o caminho do arquivo para você abrir à mão.
+É o padrão do OrcaSlicer no macOS, Windows e Linux: um projeto aberto de fora vai para uma nova janela, a menos que o modo de instância única esteja ligado (Preferências). O seu projeto original continua aberto, sem mudanças, na primeira janela. O OrcaSlicer ainda não oferece aos plugins um jeito de carregar um projeto na janela atual. Se nenhum executável for encontrado, o painel mostra o caminho do arquivo para você abrir à mão.
 </details>
 
 <details>

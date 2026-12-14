@@ -3,6 +3,7 @@
 // поддержки, печать моделей «по очереди» / «послойно», безопасная зона экструдера, нарезка, настройки принтера.
 // Russian has three integer plural forms (1 копия, 2 копии, 5 копий; 21, 22, 25 …), so this table uses its own rule
 // (CLDR, Intl.PluralRules) instead of the shared one/other `plural`. Verbs agree too: «Добавлена 1 копия», «Добавлено 2 копии».
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 const rules = new Intl.PluralRules('ru-RU');
@@ -129,6 +130,7 @@ export function ru(num: Num, _plural: Plural): Strings {
         'Стола ' + a.plate + ' нет: в проекте ' + a.plates + ' ' + p(a.plates, 'стол', 'стола', 'столов') + '.',
         'Выберите один из существующих столов и повторите попытку.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Стол ' + a.plate + ' заблокирован в OrcaSlicer.', 'Разблокируйте стол в OrcaSlicer и повторите попытку.'],
       plate_empty: (a: { plate: number }): Cause => ['На столе ' + a.plate + ' нет моделей для печати.', 'Выберите другой стол или добавьте детали на этот.'],
       bed_small: (a: { res: number }): Cause => [
         'Стол меньше сетки ' + num(a.res) + ' мм, по которой размещаются детали.',
@@ -166,14 +168,28 @@ export function ru(num: Num, _plural: Plural): Strings {
     },
     checkTitle: 'Проверьте перед печатью',
     open_: {
-      asked: 'OrcaSlicer получил запрос на открытие этой копии.',
-      dirty: 'В OrcaSlicer есть несохранённые изменения: сохраните или отмените их, затем откройте копию.',
+      asked: 'OrcaSlicer получил запрос на открытие этой копии в новом окне, если не включён режим одного экземпляра.',
+      dirty: 'Если копия не открылась, сохраните или отмените изменения в OrcaSlicer, затем откройте её вручную.',
       later: 'Завершено, пока панель была закрыта. Копия ещё не открыта.',
       failed: 'Не удалось открыть автоматически. Откройте файл вручную.',
       none: 'Не удалось найти OrcaSlicer, чтобы открыть копию. Откройте файл вручную.',
     },
     copied: 'Путь скопирован.',
     close: 'Закрыть',
+    savedTitle: 'Сохранённые копии',
+    savedMeta: (a) => copies(a.count) + ', ' + num(megabytes(a.bytes)) + ' МБ',
+    savedText: (a) =>
+      'Каждая расставленная копия остаётся в папке плагина, пока вы её не удалите. Здесь можно удалить копии старше ' + num(a.days) + ' ' + p(a.days, 'дня', 'дней', 'дней') + '; ваши проекты, более новые копии и копия, открытая в OrcaSlicer, никогда не удаляются.',
+    savedRemove: (a) => 'Удалить копии старше ' + num(a.days) + ' ' + p(a.days, 'дня', 'дней', 'дней') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Нет копий старше ' + num(a.days) + ' ' + p(a.days, 'дня', 'дней', 'дней') + '.',
+    savedConfirmTitle: 'Удалить старые копии?',
+    savedConfirmText: (a) =>
+      'Из папки плагина будут удалены копии старше ' + num(a.days) + ' ' + p(a.days, 'дня', 'дней', 'дней') + ': ' + num(a.old) + ' (' + num(megabytes(a.bytes)) + ' МБ). Восстановить их будет нельзя.',
+    savedConfirm: 'Удалить',
+    savedKeep: 'Оставить',
+    savedRemoved: (a) => 'Удалено копий: ' + num(a.count) + ' (' + num(megabytes(a.bytes)) + ' МБ).',
+    savedFailed: (a) => 'Не удалось удалить копий: ' + num(a.failed) + '. Закройте их в других программах и повторите попытку.',
+    savedNothing: 'Ничего не удалено.',
     notifications: 'Уведомления',
     copyFail: 'Не удалось скопировать автоматически. Путь выделен: нажмите Ctrl+C (⌘C на Mac).',
     req: 'Требования',

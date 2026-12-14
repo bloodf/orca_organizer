@@ -1,6 +1,7 @@
 // Spanish. Terms follow OrcaSlicer's own Spanish translation: cama (plate and bed), objeto, organizar, llenar,
 // separación, torre de purga, borde de adherencia, falda, soportes, secuencia de impresión "Por objeto", laminar.
 // Neutral wording for Spain and Latin America: informal imperative, no regional verbs.
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 export function es(num: Num, plural: Plural): Strings {
@@ -108,6 +109,7 @@ export function es(num: Num, plural: Plural): Strings {
         'La cama ' + a.plate + ' no existe: el proyecto tiene ' + a.plates + ' ' + plural(a.plates, 'cama', 'camas') + '.',
         'Selecciona una de las camas existentes y vuelve a intentarlo.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['La cama ' + a.plate + ' está bloqueada en OrcaSlicer.', 'Desbloquea la cama en OrcaSlicer y vuelve a intentarlo.'],
       plate_empty: (a: { plate: number }): Cause => ['La cama ' + a.plate + ' no tiene objetos imprimibles.', 'Selecciona otra cama o añade piezas a esta.'],
       bed_small: (a: { res: number }): Cause => [
         'La cama de impresión es más pequeña que la cuadrícula de ' + num(a.res) + ' mm que se usa para colocar las piezas.',
@@ -145,14 +147,28 @@ export function es(num: Num, plural: Plural): Strings {
     },
     checkTitle: 'Revisa antes de imprimir',
     open_: {
-      asked: 'Se pidió a OrcaSlicer que abriera esta copia.',
-      dirty: 'OrcaSlicer tiene cambios sin guardar: guárdalos o descártalos y luego abre la copia.',
+      asked: 'Se pidió a OrcaSlicer que abriera esta copia, en una ventana nueva salvo que el modo de instancia única esté activado.',
+      dirty: 'Si la copia no se abrió, guarda o descarta tus cambios en OrcaSlicer y luego ábrela a mano.',
       later: 'Terminó con el panel cerrado. La copia aún no se ha abierto.',
       failed: 'No se pudo abrir automáticamente. Abre el archivo manualmente.',
       none: 'No se encontró OrcaSlicer para abrir la copia. Abre el archivo manualmente.',
     },
     copied: 'Ruta copiada.',
     close: 'Cerrar',
+    savedTitle: 'Copias guardadas',
+    savedMeta: (a) => num(a.count) + ' ' + plural(a.count, 'copia', 'copias') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Cada copia organizada se queda en la carpeta del plugin hasta que la eliminas. Aquí puedes eliminar las copias de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + '; tus proyectos, las copias más recientes y la copia abierta en OrcaSlicer nunca se eliminan.',
+    savedRemove: (a) => 'Eliminar copias de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Ninguna copia tiene más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + '.',
+    savedConfirmTitle: '¿Eliminar copias antiguas?',
+    savedConfirmText: (a) =>
+      'Se eliminarán ' + num(a.old) + ' ' + plural(a.old, 'copia', 'copias') + ' de más de ' + num(a.days) + ' ' + plural(a.days, 'día', 'días') + ' (' + num(megabytes(a.bytes)) + ' MB) de la carpeta del plugin. No se pueden recuperar.',
+    savedConfirm: 'Eliminar',
+    savedKeep: 'Conservarlas',
+    savedRemoved: (a) => plural(a.count, 'Se eliminó ', 'Se eliminaron ') + num(a.count) + ' ' + plural(a.count, 'copia', 'copias') + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => plural(a.failed, 'No se pudo eliminar ', 'No se pudieron eliminar ') + num(a.failed) + ' ' + plural(a.failed, 'copia', 'copias') + '. Ciérralas en otros programas y vuelve a intentarlo.',
+    savedNothing: 'No se eliminó nada.',
     notifications: 'Notificaciones',
     copyFail: 'No se pudo copiar automáticamente. La ruta está seleccionada: usa Ctrl+C (⌘C en Mac).',
     req: 'Requisitos',

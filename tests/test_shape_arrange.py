@@ -807,6 +807,32 @@ def test_plate_beyond_1_without_plate_list_is_refused():
         assert not dst.exists()
 
 
+def lock_plate(src: Path, dst: Path, pid: int, value: str = "true"):
+    """Copy of `src` with plate `pid` locked the way OrcaSlicer writes it (bbs_3mf.cpp LOCK_ATTR, boolalpha)."""
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
+        for name in zin.namelist():
+            data = zin.read(name)
+            if name == "Metadata/model_settings.config":
+                tag = f'<metadata key="plater_id" value="{pid}"/>'
+                data = data.decode().replace(tag, tag + f'<metadata key="locked" value="{value}"/>').encode()
+            zout.writestr(name, data)
+
+
+def test_a_locked_plate_is_not_arranged():
+    """OrcaSlicer refuses to auto-arrange a locked plate; so does the plugin, for Arrange and Fill."""
+    with tempfile.TemporaryDirectory() as d:
+        base, src, dst = Path(d, "base.3mf"), Path(d, "in.3mf"), Path(d, "out.3mf")
+        make_project(base)
+        lock_plate(base, src, 2)
+        for fill in (False, True):
+            e = expect_error(lambda: sa.arrange_3mf(src, dst, sa.Params(plate=2, spacing=1, step=90, fill=fill)), "locked")
+            assert e.code == "plate_locked" and e.args_ == {"plate": 2}, (e.code, e.args_)
+            assert not dst.exists()
+        sa.arrange_3mf(src, dst, sa.Params(plate=1, spacing=1, step=90))  # the other plate is not locked
+        lock_plate(base, src, 2, "false")
+        sa.arrange_3mf(src, Path(d, "out2.3mf"), sa.Params(plate=2, spacing=1, step=90))
+
+
 def test_bad_project_setting_is_not_reported_as_bad_spacing():
     """The page explains `bad_number` as a spacing error; a broken printer setting must not claim that."""
     blocks = [(0, tf(0, 5, 5)), (1, tf(0, 20, 5))]
@@ -1327,6 +1353,7 @@ def test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower():
             pkg.close()
 
 if __name__ == "__main__":
+    test_a_locked_plate_is_not_arranged()
     test_unreadable_printer_settings_are_a_named_cause()
     test_command_line_refuses_conflicting_or_malformed_options()
     test_exclude_areas_are_read_like_orcaslicer()

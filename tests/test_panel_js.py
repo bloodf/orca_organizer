@@ -11,6 +11,8 @@ Needs `node`/`npm` and `npm ci` in ui/; without them the test fails rather than 
 """
 
 import ast
+import base64
+import time
 import hashlib
 import json
 import re
@@ -177,6 +179,44 @@ def test_vue_component_tests_pass():
     print(re.sub(r"\x1b\[[0-9;]*m", "", r.stdout).strip().splitlines()[-4:])
 
 
+# PrimeVue 5 checks the embedded PrimeUI key offline against the clock: once it expires (plus 30 days grace), every
+# installed copy of the page shows a red "Invalid PrimeUI License" banner. The key comes from ui-foundation; this gate
+# fails the plugin's build while there is still time to renew it there, take the new foundation and release.
+KEY_MIN_DAYS_LEFT = 90  # the same window as ui-foundation's scripts/license-check.mjs
+KEY_RE = re.compile(r"(eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+")
+
+
+def primeui_keys(html: str) -> list[dict]:
+    """Payloads of the PrimeUI licence keys in the page (base64url JSON with "product": "primeui")."""
+    found = []
+    for m in KEY_RE.finditer(html):
+        raw = m.group(1)
+        try:
+            doc = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+        except ValueError:
+            continue
+        if isinstance(doc, dict) and doc.get("product") == "primeui":
+            found.append(doc)
+    return found
+
+
+def test_embedded_primeui_key_has_time_left():
+    keys = primeui_keys(sa.PANEL_HTML)
+    assert keys, "no PrimeUI key in the page: PrimeVue would show its licence banner"
+    days = min((k["exp"] - time.time()) / 86400 for k in keys)
+    assert days >= KEY_MIN_DAYS_LEFT, (
+        f"the PrimeUI key expires in {days:.0f} days: renew it in ui-foundation (src/license.ts), release the "
+        "foundation, update the pin here and rebuild")
+
+
+def test_key_gate_catches_one():
+    def key(exp):
+        payload = base64.urlsafe_b64encode(json.dumps({"product": "primeui", "exp": exp}).encode()).decode().rstrip("=")
+        return f"x='{payload}.sig'"
+    assert [k["exp"] for k in primeui_keys(key(5))] == [5]
+    assert primeui_keys("eyJub3Q.x eyJ!!") == []
+
+
 def test_page_version_is_the_plugin_version():
     assert json.loads((UI / "package.json").read_text(encoding="utf-8"))["version"] == sa.VERSION
 
@@ -189,6 +229,8 @@ if __name__ == "__main__":
         sys.exit(0)
     test_english_fixtures_are_current()
     test_page_version_is_the_plugin_version()
+    test_embedded_primeui_key_has_time_left()
+    test_key_gate_catches_one()
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
     test_expanded_details_grow_with_the_page()

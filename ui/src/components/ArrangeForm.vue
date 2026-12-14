@@ -9,6 +9,7 @@ import { arrange, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
 import { localeOf } from '../messages';
 import { MAX_COPIES, type Rotation } from '../protocol';
 import { useOrganizer } from '../useOrganizer';
+import SavedCopies from './SavedCopies.vue';
 
 const { s, lang, state, goLabel, fillLabel, blockedBy, run, recheck, setSpacing, setRotation, setCopies } = useOrganizer();
 
@@ -128,6 +129,9 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
         </dl>
       </div>
     </OuiDisclosure>
+
+    <!-- How many arranged copies the plugin's folder holds, and removing old ones after a confirmation. -->
+    <SavedCopies class="more" />
 
     <!-- What Arrange and Fill need: on the page only while something is missing (the banner above the form points here). -->
     <section v-if="missingReqs.length" class="reqs" aria-labelledby="req">

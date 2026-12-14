@@ -2,6 +2,7 @@
 // 热床 (bed), 对象, 零件, 自动摆放 (arrange), 铺满 (fill with copies; 填充 is infill), 副本, 间距, 旋转, 朝向, 擦拭塔,
 // Brim (kept as is by Orca), 裙边, 支撑, 打印顺序“逐件”, 切片, 打印机设置, 挤出机避让半径, 插件.
 // Chinese has no plural: counts take the measure word 个.
+import { megabytes } from './size';
 import type { Cause, Num, Strings } from './messages';
 
 export function zhCN(num: Num): Strings {
@@ -92,6 +93,7 @@ export function zhCN(num: Num): Strings {
       build_layout: ['无法安全地编辑该项目文件的结构。', '请在 OrcaSlicer 中重新保存项目（这会重写文件）后重试。'],
       plate_missing: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 不在项目的盘列表中。', '请选择一个已有的盘后重试。'],
       plate_gone: (a: { plate: number; plates: number }): Cause => ['盘 ' + a.plate + ' 不存在：项目共有 ' + a.plates + ' 个盘。', '请选择一个已有的盘后重试。'],
+      plate_locked: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 已在 OrcaSlicer 中锁定。', '请在 OrcaSlicer 中解锁该盘，然后重试。'],
       plate_empty: (a: { plate: number }): Cause => ['盘 ' + a.plate + ' 上没有可打印的对象。', '请选择其他盘，或向该盘添加零件。'],
       bed_small: (a: { res: number }): Cause => ['热床小于摆放零件所用的 ' + num(a.res) + ' mm 网格。', '请在 OrcaSlicer 中检查打印机的热床形状。'],
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
@@ -125,14 +127,28 @@ export function zhCN(num: Num): Strings {
     },
     checkTitle: '打印前请检查',
     open_: {
-      asked: '已请求 OrcaSlicer 打开此副本。',
-      dirty: 'OrcaSlicer 有未保存的更改：请先保存或放弃，然后再打开该副本。',
+      asked: '已请求 OrcaSlicer 打开此副本；除非已开启单实例模式，否则会在新窗口中打开。',
+      dirty: '如果副本没有打开，请在 OrcaSlicer 中保存或放弃更改，然后手动打开它。',
       later: '任务在面板关闭期间完成。该副本尚未打开。',
       failed: '无法自动打开。请手动打开文件。',
       none: '未找到用于打开的 OrcaSlicer。请手动打开文件。',
     },
     copied: '路径已复制。',
     close: '关闭',
+    savedTitle: '已保存的副本',
+    savedMeta: (a) => num(a.count) + ' 个副本，' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      '每个排列好的副本都会保存在插件文件夹中，直到你删除它。这里可以删除超过 ' + num(a.days) + ' 天的副本；你的项目、较新的副本以及在 OrcaSlicer 中打开的副本永远不会被删除。',
+    savedRemove: (a) => '删除超过 ' + num(a.days) + ' 天的副本（' + num(a.old) + '）',
+    savedNone: (a) => '没有超过 ' + num(a.days) + ' 天的副本。',
+    savedConfirmTitle: '删除旧副本？',
+    savedConfirmText: (a) =>
+      '将从插件文件夹中删除 ' + num(a.old) + ' 个超过 ' + num(a.days) + ' 天的副本（' + num(megabytes(a.bytes)) + ' MB），删除后无法恢复。',
+    savedConfirm: '删除',
+    savedKeep: '保留',
+    savedRemoved: (a) => '已删除 ' + num(a.count) + ' 个副本（' + num(megabytes(a.bytes)) + ' MB）。',
+    savedFailed: (a) => '有 ' + num(a.failed) + ' 个副本无法删除。请在其他程序中关闭它们，然后重试。',
+    savedNothing: '没有删除任何副本。',
     notifications: '通知',
     copyFail: '无法自动复制。路径已选中：请按 Ctrl+C（Mac 上按 ⌘C）。',
     req: '依赖项',

@@ -3,6 +3,7 @@
 // brim, skirt, podpory, kolejność drukowania „Według obiektu”, cięcie (slicing), ustawienia drukarki.
 // Polish has three integer plural forms (1 plik, 2 pliki, 5 plików), so this table uses its own three-form rule
 // (CLDR, Intl.PluralRules) instead of the shared one/other `plural`.
+import { megabytes } from './size';
 import type { Cause, Num, Plural, Strings } from './messages';
 
 const rules = new Intl.PluralRules('pl-PL');
@@ -124,6 +125,7 @@ export function pl(num: Num, _plural: Plural): Strings {
         'Płyta ' + a.plate + ' nie istnieje: projekt ma ' + a.plates + ' ' + p(a.plates, 'płytę', 'płyty', 'płyt') + '.',
         'Wybierz jedną z istniejących płyt i spróbuj jeszcze raz.',
       ],
+      plate_locked: (a: { plate: number }): Cause => ['Płyta ' + a.plate + ' jest zablokowana w OrcaSlicer.', 'Odblokuj płytę w OrcaSlicer i spróbuj jeszcze raz.'],
       plate_empty: (a: { plate: number }): Cause => ['Płyta ' + a.plate + ' nie ma obiektów do druku.', 'Wybierz inną płytę albo dodaj na nią części.'],
       bed_small: (a: { res: number }): Cause => [
         'Stół jest mniejszy niż siatka ' + num(a.res) + ' mm, na której rozmieszczane są części.',
@@ -162,14 +164,28 @@ export function pl(num: Num, _plural: Plural): Strings {
     },
     checkTitle: 'Sprawdź przed drukiem',
     open_: {
-      asked: 'Poproszono OrcaSlicer o otwarcie tej kopii.',
-      dirty: 'OrcaSlicer ma niezapisane zmiany: zapisz je lub odrzuć, a potem otwórz kopię.',
+      asked: 'Poproszono OrcaSlicer o otwarcie tej kopii w nowym oknie, chyba że włączony jest tryb jednej instancji.',
+      dirty: 'Jeśli kopia się nie otworzyła, zapisz lub odrzuć zmiany w OrcaSlicer, a potem otwórz ją ręcznie.',
       later: 'Zakończono, gdy panel był zamknięty. Kopia nie jest jeszcze otwarta.',
       failed: 'Nie udało się otworzyć automatycznie. Otwórz plik ręcznie.',
       none: 'Nie znaleziono OrcaSlicer, aby otworzyć kopię. Otwórz plik ręcznie.',
     },
     copied: 'Skopiowano ścieżkę.',
     close: 'Zamknij',
+    savedTitle: 'Zapisane kopie',
+    savedMeta: (a) => num(a.count) + ' ' + p(a.count, 'kopia', 'kopie', 'kopii') + ', ' + num(megabytes(a.bytes)) + ' MB',
+    savedText: (a) =>
+      'Każda rozmieszczona kopia zostaje w folderze wtyczki, dopóki jej nie usuniesz. Tutaj możesz usunąć kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + '; twoje projekty, nowsze kopie i kopia otwarta w OrcaSlicer nigdy nie są usuwane.',
+    savedRemove: (a) => 'Usuń kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + ' (' + num(a.old) + ')',
+    savedNone: (a) => 'Żadna kopia nie jest starsza niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + '.',
+    savedConfirmTitle: 'Usunąć stare kopie?',
+    savedConfirmText: (a) =>
+      'Z folderu wtyczki zostaną usunięte kopie starsze niż ' + num(a.days) + ' ' + p(a.days, 'dzień', 'dni', 'dni') + ': ' + num(a.old) + ' (' + num(megabytes(a.bytes)) + ' MB). Nie da się ich przywrócić.',
+    savedConfirm: 'Usuń',
+    savedKeep: 'Zachowaj',
+    savedRemoved: (a) => 'Usunięte kopie: ' + num(a.count) + ' (' + num(megabytes(a.bytes)) + ' MB).',
+    savedFailed: (a) => 'Nie udało się usunąć kopii: ' + num(a.failed) + '. Zamknij je w innych programach i spróbuj jeszcze raz.',
+    savedNothing: 'Nic nie zostało usunięte.',
     notifications: 'Powiadomienia',
     copyFail: 'Nie udało się skopiować automatycznie. Ścieżka jest zaznaczona: naciśnij Ctrl+C (⌘C na Macu).',
     req: 'Wymagania',
