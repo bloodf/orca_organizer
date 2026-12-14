@@ -20,6 +20,6 @@ syncTheme();
 // The store registers the bridge handler before mounting: nothing the plugin posts is missed.
 const organizer = createOrganizer(hostBridge(), { onTick: syncTheme });
 const app = createApp(App, { organizer });
-// The shared foundation only carries PrimeVue's own labels in English and pt-BR; none of them is shown by this page.
-installOrcaUI(app, organizer.lang.value === 'pt-BR' ? 'pt-BR' : 'en', 'sky');
+// Start with PrimeVue's English defaults. App.vue overlays the current locale, including dialog labels.
+installOrcaUI(app, 'en', 'sky');
 app.mount('#app');

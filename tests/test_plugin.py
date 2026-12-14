@@ -180,6 +180,12 @@ def join(job):
     assert not job.thread.is_alive(), "worker did not stop"
 
 
+def selection(sa):
+    """The plate, opaque project selection and unique request a fresh click sends."""
+    form = sa._session._form(sa._context_info())
+    return {"plate": form["ctx"]["plate"], "selection": form["selection"], "request": sa.uuid.uuid4().hex}
+
+
 def outputs(tmp: Path):
     return sorted((tmp / "storage").glob("*.3mf"))
 
@@ -203,8 +209,8 @@ def test_arrange_runs_off_ui_thread_and_finishes_on_it():
 
         sa.Package.write = write
 
-        panel.on_message({"action": "arrange", "spacing": 1})
-        panel.on_message({"action": "arrange", "spacing": 1})  # double click while busy: ignored
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # double click while busy: ignored
         pump(pending, panel.done.is_set)
 
         final = log["posts"][-1]
@@ -228,7 +234,7 @@ def test_fill_button_adds_copies():
         sa, log, pending, opened, _ = load(tmp, project)
         sa._current_plate = lambda: 1
         panel = sa._panel
-        panel.on_message({"action": "fill", "spacing": 2})
+        panel.on_message({**selection(sa), "action": "fill", "spacing": 2})
         pump(pending, panel.done.is_set)
         final = log["posts"][-1]["text"]
         assert "Filled the plate with" in final and "block ×" in final, final
@@ -247,15 +253,15 @@ def test_fill_takes_a_copy_limit_from_the_page():
         sa._current_plate = lambda: 1
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "fill", "spacing": 2, "copies": 0})
+        page.on_message({**selection(sa), "action": "fill", "spacing": 2, "copies": 0})
         assert sa._session.job is None and log["page_posts"][-1][0]["msg"]["cause"] == {"code": "bad_copies", "max": 300}
-        page.on_message({"action": "fill", "spacing": 2, "copies": 2})
+        page.on_message({**selection(sa), "action": "fill", "spacing": 2, "copies": 2})
         job = sa._session.job
         assert job.p.copies == 2
         drive_page(page, log, lambda: job.state == "done", ui)
         assert job.done_msg["added"] == 2 and job.done_msg["limit"] and job.done_msg["max"] == 2, job.done_msg
         assert "Stopped at the 2-copy limit." in job.summary, job.summary
-        page.on_message({"action": "fill", "spacing": 2})  # no limit sent: as many as fit, up to MAX_COPIES
+        page.on_message({**selection(sa), "action": "fill", "spacing": 2})  # no limit sent: as many as fit, up to MAX_COPIES
         assert sa._session.job.p.copies == sa.MAX_COPIES
         drive_page(page, log, lambda: sa._session.job.state == "done", ui)
 
@@ -270,13 +276,14 @@ def test_closed_panel_keeps_the_job_and_reopening_recovers_the_result():
         sa, log, pending, opened, _ = load(tmp, project)
         started, release = gate(sa)
         first = sa._panel
-        first.on_message({"action": "arrange", "spacing": 1})
+        first.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         first.close()
         release.set()
         join(job)
-        [saved] = outputs(tmp)  # the worker saves it; only the launch waits for a page
+        assert not outputs(tmp) and job.stage.exists()
+        saved = digest(job.stage)
         assert job.state == "ready" and not pending and not opened, "result must wait, not vanish"
 
         log["cap"]().execute()  # reopen: a new panel joins the same session
@@ -286,7 +293,7 @@ def test_closed_panel_keeps_the_job_and_reopening_recovers_the_result():
         assert first not in sa._session.sinks, "a closed panel is dropped"
         assert job.state == "done" and not opened, "recovery saves but does not launch by itself"
         [out] = outputs(tmp)
-        assert out == saved
+        assert digest(out) == saved and not job.stage.exists()
         final = log["posts"][-1]
         assert final["job"] == job.id and final["path"] == str(out) and "Finished while" in final["text"], final
 
@@ -314,11 +321,11 @@ def test_one_job_at_a_time_with_its_own_files_and_earlier_results_kept():
         sa._current_plate = lambda: 1
         panel = sa._panel
         started, release = gate(sa)
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         a = sa._session.job
         assert started.wait(DEADLINE)
         log["project"] = two  # the user switches project while A runs
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         assert len(log["exports"]) == 1 and sa._session.job is a, "second job started while the first ran"
         assert log["posts"][-1]["sync"] and log["posts"][-1]["busy"]
         release.set()
@@ -327,7 +334,7 @@ def test_one_job_at_a_time_with_its_own_files_and_earlier_results_kept():
         [out_a] = outputs(tmp)
         before = digest(out_a)
 
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         b = sa._session.job
         pump(pending, lambda: b.state == "done")
         assert "Placed 2 object" in b.summary, b.summary
@@ -343,7 +350,7 @@ def test_cancel_while_running_writes_and_opens_nothing():
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
         started, release = gate(sa)
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         panel.on_message({"action": "cancel", "job": "other"})  # stale id: ignored
@@ -361,7 +368,7 @@ def test_cancel_while_running_writes_and_opens_nothing():
         # the late relay is answered with the job as it ended, so a page that took it for "saving" settles at once
         assert after[1]["sync"] and not after[1]["busy"] and after[1]["msg"]["code"] == "cancelled", after
         assert not job.src.exists() and not job.src.parent.exists(), "cancelled job keeps no snapshot"
-        panel.on_message({"action": "arrange", "spacing": 1})  # a new job can start afterwards
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # a new job can start afterwards
         pump(pending, lambda: sa._session.job.state == "done")
 
 
@@ -383,7 +390,7 @@ def test_cancel_racing_the_end_of_the_calculation_wins_cleanly():
 
         sa.plan_3mf = held
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert computed.wait(DEADLINE)
         panel.on_message({"action": "cancel", "job": job.id})
@@ -400,13 +407,73 @@ def test_cancel_after_the_result_and_before_finish_writes_nothing():
         t.make_project(project)
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         join(job)
         assert job.state == "ready" and pending, "relay should be waiting"
         panel.on_message({"action": "cancel", "job": job.id})
         pump(pending, lambda: not pending)  # the old relay arrives late
         assert job.state == "cancelled" and outputs(tmp) == [] and not opened
+
+
+def test_cancel_after_staging_reports_a_locked_file_and_retries_only_that_file():
+    for mode in ("ready", "unload", "writing", "replacement"):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            src = tmp / "source.3mf"
+            t.make_project(src)
+            sa, log, pending, opened, _ = load(tmp, src)
+            page = page_of(sa, log)
+            page.get_ui()
+            panel = sa._panel
+            writing, release = threading.Event(), threading.Event()
+            real_write = sa.Package.write
+            def held(self, *args, **kwargs):
+                real_write(self, *args, **kwargs)
+                writing.set()
+                assert release.wait(DEADLINE)
+                raise OSError("write interrupted")
+            if mode == "writing":
+                sa.Package.write = held
+            panel.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "keep"})
+            job = sa._session.job
+            if mode == "writing":
+                assert writing.wait(DEADLINE)
+            else:
+                join(job)
+                assert job.state == "ready"
+            assert not job.dst.exists() and job.stage.is_file()
+            assert sa._session.copies()["count"] == 0
+            real = Path.unlink
+            def blocked(path, *args, **kwargs):
+                if path == job.stage:
+                    raise PermissionError("in use")
+                return real(path, *args, **kwargs)
+            Path.unlink = blocked
+            try:
+                if mode == "unload":
+                    page.on_unload()
+                else:
+                    panel.on_message({"action": "cancel", "job": job.id})
+                release.set()
+                join(job)
+                panel.on_message({"action": "finish", "job": job.id})
+                panel.on_message({"action": "open", "job": job.id})
+                assert not opened and job.state == "cancelled" and not job.active and job.path is None
+                assert job.msg["remaining"] == str(job.stage) and "Nothing was written" not in job.text
+                assert job.stage.exists() and not outputs(tmp)
+            finally:
+                Path.unlink = real
+            panel.on_message({"action": "retry_cleanup", "job": "old"})
+            assert job.stage.exists()
+            if mode == "replacement":
+                job.stage.write_bytes(b"not the temporary file")
+            panel.on_message({"action": "retry_cleanup", "job": job.id})
+            assert job.state == "cancelled" and not opened and not outputs(tmp)
+            if mode == "replacement":
+                assert job.stage.read_bytes() == b"not the temporary file" and job.msg["remaining"]
+            else:
+                assert not job.stage.exists() and not job.msg.get("remaining")
 
 
 def test_write_failure_reports_and_keeps_earlier_results():
@@ -420,11 +487,11 @@ def test_write_failure_reports_and_keeps_earlier_results():
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
         storage = tmp / "storage"
-        storage.mkdir()
+        storage.mkdir(exist_ok=True)
         earlier = storage / "My Project-arranged-earlier.3mf"
         earlier.write_bytes(b"earlier result")
         started, release = gate(sa)
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         storage.chmod(0o555)
@@ -458,7 +525,7 @@ def test_cancel_while_saving_answers_and_leaves_no_file():
 
         sa.Package.write = held
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert writing.wait(DEADLINE)
         panel.on_message({"action": "cancel", "job": job.id})  # the UI thread is free while the worker saves
@@ -493,13 +560,13 @@ def test_snapshot_cleanup_failure_still_finishes_and_frees_the_session():
         panel = sa._panel
         restore = _locked_snapshots(sa)
         try:
-            panel.on_message({"action": "arrange", "spacing": 1})
+            panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
             job = sa._session.job
             pump(pending, panel.done.is_set)
             final = log["posts"][-1]
             assert job.state == "done" and not job.active and final["done"] and not final["busy"], final
             assert not final["error"] and final["path"] == str(job.dst) and job.dst.exists() and opened, final
-            panel.on_message({"action": "arrange", "spacing": 1})
+            panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
             second = sa._session.job
             assert second is not job, "a stuck job kept the next run from starting"
             pump(pending, lambda: second.state == "done")
@@ -515,7 +582,7 @@ def test_snapshot_cleanup_failure_still_ends_a_cancelled_job():
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
         started, release = gate(sa)
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         restore = _locked_snapshots(sa)
@@ -542,7 +609,7 @@ def test_open_failure_still_shows_the_saved_path():
 
         sa._open_in_orca = broken
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
         final = log["posts"][-1]
         [out] = outputs(tmp)
@@ -559,7 +626,7 @@ def test_bad_spacing_is_rejected_before_export():
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
         for bad in (-1, None, "abc", float("inf"), float("nan"), True):
-            panel.on_message({"action": "arrange", "spacing": bad})
+            panel.on_message({**selection(sa), "action": "arrange", "spacing": bad})
             msg = log["posts"][-1]
             assert "spacing" in msg["text"].lower() and not msg["busy"], (bad, msg)
         assert log["exports"] == [] and sa._session.job is None
@@ -670,7 +737,7 @@ def test_old_hosts_keep_only_the_script():
         t.make_project(project)
         sa, log, pending, opened, _ = load(tmp, project, pages=False)
         assert [c.__name__ for c in log["caps"]] == ["ArrangeScript"] and sa.OrganizerPage is None
-        sa._panel.on_message({"action": "arrange", "spacing": 1})  # the Script path still works
+        sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # the Script path still works
         pump(pending, sa._panel.done.is_set)
         assert opened and sa._session.job.state == "done"
     with tempfile.TemporaryDirectory() as d:  # Pages exists but registering it is refused
@@ -710,9 +777,9 @@ def test_page_arranges_and_opens_without_the_plugin_manager():
         assert hello["context"] == "My Project · plate 2 selected · 3 objects in the project", hello
         assert hello["ctx"] == {"plate": 2, "objects": 3, "name": "My Project", "problem": None} and hello["lang"] == "pt_BR" and hello["stale"] == ""
 
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
-        page.on_message({"action": "fill", "spacing": 1})  # a second click: shows the running job
+        page.on_message({**selection(sa), "action": "fill", "spacing": 1})  # a second click: shows the running job
         assert len(log["exports"]) == 1 and sa._session.job is job
         drive_page(page, log, lambda: job.state == "done", ui)
         page.on_message({"action": "poll"})
@@ -736,10 +803,10 @@ def test_script_panel_and_page_share_one_session():
         dock, page = sa._panel, page_of(sa, log)
         page.get_ui()
         started, release = gate(sa)
-        page.on_message({"action": "arrange", "spacing": 1})  # started from the tab
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # started from the tab
         job = sa._session.job
         assert started.wait(DEADLINE)
-        dock.on_message({"action": "arrange", "spacing": 1})  # the Script's panel: no second job
+        dock.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # the Script's panel: no second job
         dock.on_message({"action": "hello"})
         assert len(log["exports"]) == 1 and sa._session.job is job
         assert log["posts"][-1]["sync"] and log["posts"][-1]["job"] == job.id and log["posts"][-1]["busy"]
@@ -752,7 +819,7 @@ def test_script_panel_and_page_share_one_session():
         last = log["page_posts"][-1][0]
         assert job.state == "cancelled" and not last["busy"] and "cancelled" in last["text"], last
         assert outputs(tmp) == [] and not opened and page_polls(log, ui) == []
-        page.on_message({"action": "arrange", "spacing": 1})  # and the next run can start from either
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # and the next run can start from either
         job2 = sa._session.job
         assert job2 is not job
         pump(pending, lambda: job2.state == "done")  # the dock relays finish; the page's poll is a no-op
@@ -769,7 +836,7 @@ def test_page_stale_ids_are_rejected():
         page = page_of(sa, log)
         page.get_ui()
         started, release = gate(sa)
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         for action in ("cancel", "finish", "open"):
@@ -795,7 +862,7 @@ def test_page_that_looked_away_saves_without_opening():
         sa._session.clock = lambda: now[0]
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         join(job)
         assert job.state == "ready"
@@ -817,7 +884,7 @@ def test_reloaded_tab_recovers_state_and_unload_stops_posts():
         page = page_of(sa, log)
         page.get_ui()
         started, release = gate(sa)
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         page.on_message({"action": "hello"})  # the user reloaded the tab mid-run
@@ -844,7 +911,7 @@ def test_context_reports_stale_runs_and_empty_projects():
         sa, log, pending, opened, ui = load(tmp, project)
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "done", ui)
         page.on_message({"action": "poll"})
@@ -877,15 +944,15 @@ def test_keep_orientation_option():
         sa, log, pending, opened, ui = load(tmp, project)
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1, "rotation": "sideways"})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "sideways"})
         assert log["exports"] == [] and sa._session.job is None, "bad option must not start a run"
         assert "rotation" in log["page_posts"][-1][0]["text"].lower() and log["page_posts"][-1][0]["error"]
-        page.on_message({"action": "arrange", "spacing": 1, "rotation": "keep"})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "keep"})
         job = sa._session.job
         assert job.p.step == 0 and job.p.res == sa.AUTO["res"] and job.p.refine
         drive_page(page, log, lambda: job.state == "done", ui)
         assert "Rotation was off" in job.summary
-        page.on_message({"action": "arrange", "spacing": 1})  # default stays automatic
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # default stays automatic
         assert sa._session.job.p.step == sa.AUTO["step"]
         drive_page(page, log, lambda: sa._session.job.state == "done", ui)
 
@@ -899,16 +966,103 @@ def test_right_angle_rotation_option():
         sa, log, pending, opened, ui = load(tmp, project)
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1, "rotation": "right"})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "right"})
         job = sa._session.job
         assert job.p.step == 90 and job.p.res == sa.AUTO["res"] and job.p.refine
         drive_page(page, log, lambda: job.state == "done", ui)
-        assert "Rotation was limited to 90° steps." in job.summary, job.summary
+        assert "Parts kept their angle or aligned to the bed axes." in job.summary, job.summary
         assert job.done_msg["right"] and not job.done_msg["keep"]
         before = {it.index: sa._z_angle(it.transform) for it in sa.Package(project).items()}
         for it in sa.Package(job.path).items()[1:]:
             a = sa._z_angle(it.transform)
             assert min(abs(math.remainder(a, 90)), abs(math.remainder(a - before[it.index], 360))) < 1e-6, (it.name, a)
+
+
+def test_click_requires_the_same_plate_and_project_before_export():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        src = tmp / "source.3mf"
+        t.make_project(src)
+        sa, log, *_ = load(tmp, src)
+        page = page_of(sa, log)
+        page.get_ui()
+        for surface in [sa._panel, page]:
+            for action in ("arrange", "fill"):
+                for change in ("plate", "project", "missing"):
+                    log.update(project_path=str(tmp / "one" / "Project.3mf"), plate_index=1)
+                    surface.on_message({"action": "poll"})
+                    offered = log["posts"][-1]
+                    assert str(tmp) not in offered.get("selection", "")
+                    click = {"action": action, "spacing": 2, "plate": 2, "selection": offered.get("selection"),
+                             "request": sa.uuid.uuid4().hex}
+                    if change == "plate":
+                        log["plate_index"] = 0
+                    elif change == "project":
+                        log["project_path"] = str(tmp / "two" / "Project.3mf")
+                    else:
+                        click.pop("selection")
+                    surface.on_message(click)
+                    failure = log["posts"][-1]
+                    assert not log["exports"] and sa._session.job is None
+                    assert failure["start_error"] and failure["request"] == click["request"]
+                    assert failure["msg"]["cause"]["code"] == "selection_changed"
+                    assert failure["ctx"]["plate"] == log["plate_index"] + 1
+                    surface.on_message({"action": "poll", "request": click["request"]})
+                    assert log["posts"][-1]["request"] == click["request"] and log["posts"][-1]["start_error"]
+
+
+def test_poll_can_acknowledge_a_lost_start_without_publishing_before_cancel():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        src = tmp / "source.3mf"
+        t.make_project(src)
+        sa, log, pending, opened, ui = load(tmp, src)
+        page = page_of(sa, log)
+        page.get_ui()
+        for surface in [sa._panel, page]:
+            surface.on_message({"action": "poll"})
+            offer = log["posts"][-1]
+            request = sa.uuid.uuid4().hex
+            click = {"action": "arrange", "spacing": 1, "rotation": "keep", "request": request,
+                     "selection": offer.get("selection"), "plate": offer["ctx"]["plate"]}
+            surface.on_message(click)
+            job = sa._session.job
+            join(job)
+            start = next(m for m in log["posts"] if m.get("job") == job.id and m.get("start"))
+            assert start["request"] == request
+            surface.on_message({"action": "poll", "request": request})
+            sync = log["posts"][-1]
+            assert sync["busy"] and sync["request"] == request and sync["job"] == job.id
+            assert sync["seq"] > start["seq"] and not opened and not outputs(tmp)
+            surface.on_message({"action": "cancel", "job": job.id})
+            surface.on_message(click)  # duplicate delivery must not start another copy
+            assert job.state == "cancelled" and sa._session.job is job and not opened
+        assert len(log["exports"]) == 2
+
+
+def test_failed_start_preserves_preferences_on_disk_and_in_memory():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        src = tmp / "source.3mf"
+        sa, log, *_ = load(tmp, src)
+        saved = {"spacing": 2, "rotation": "right", "copies": 7}
+        path = Path(sa._storage_path()) / sa.PREFS_FILE
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(saved))
+        assert sa._session.prefs() == saved
+        real = threading.Thread.start
+        def denied(self):
+            raise PermissionError("worker unavailable")
+        for reason in ("export", "thread"):
+            if reason == "thread":
+                t.make_project(src)
+                threading.Thread.start = denied
+            try:
+                sa._panel.on_message({**selection(sa), "action": "fill", "spacing": 5, "rotation": "keep", "copies": 12})
+            finally:
+                threading.Thread.start = real
+            assert log["posts"][-1]["start_error"] and sa._session.job is None
+            assert sa._session.prefs() == saved and json.loads(path.read_text()) == saved
 
 
 def test_last_settings_are_remembered_for_the_next_session():
@@ -923,11 +1077,11 @@ def test_last_settings_are_remembered_for_the_next_session():
         page.on_message({"action": "hello"})
         assert log["page_posts"][-1][0]["prefs"] == {}, "nothing remembered yet"
         sa._current_plate = lambda: 1
-        page.on_message({"action": "fill", "spacing": 3.5, "rotation": "right", "copies": 2})
+        page.on_message({**selection(sa), "action": "fill", "spacing": 3.5, "rotation": "right", "copies": 2})
         drive_page(page, log, lambda: sa._session.job.state == "done", ui)
         saved = {"spacing": 3.5, "rotation": "right", "copies": 2}
         assert log["page_posts"][-1][0]["prefs"] == saved
-        page.on_message({"action": "arrange", "spacing": 1, "rotation": "sideways"})  # refused: not remembered
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "sideways"})  # refused: not remembered
         page.on_message({"action": "poll"})
         assert log["page_posts"][-1][0]["prefs"] == saved
 
@@ -936,7 +1090,7 @@ def test_last_settings_are_remembered_for_the_next_session():
         page.get_ui()
         page.on_message({"action": "hello"})
         assert log["page_posts"][-1][0]["prefs"] == saved
-        page.on_message({"action": "arrange", "spacing": 1})  # arrange keeps the copy limit it did not use
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # arrange keeps the copy limit it did not use
         drive_page(page, log, lambda: sa._session.job.state == "done", ui)
         assert log["page_posts"][-1][0]["prefs"] == {"spacing": 1, "rotation": "auto", "copies": 2}
 
@@ -985,7 +1139,7 @@ def test_failed_run_is_flagged_as_error_for_the_page():
         sa._current_plate = lambda: 9  # no such plate: the plan fails
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "failed", ui)
         page.on_message({"action": "poll"})
@@ -997,7 +1151,7 @@ def test_failed_run_is_flagged_as_error_for_the_page():
         assert msg["msg"]["code"] == "failed" and msg["msg"]["cause"] == {"code": "plate_gone", "plate": 9, "plates": 2}
         assert msg["msg"]["action"] == "arrange" and msg["msg"]["plate"] == 9 and msg["msg"]["stem"] == "My Project"
         assert job.src.exists(), "snapshot of a failed run stays for diagnosis"
-        page.on_message({"action": "arrange", "spacing": 1})  # a failed run does not block the next one
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # a failed run does not block the next one
         assert sa._session.job is not job
 
 
@@ -1021,7 +1175,7 @@ def test_old_failed_snapshots_are_pruned_but_never_a_running_job():
         started, release = gate(sa)
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         left = sorted(p.name for p in jobs.iterdir())
@@ -1048,7 +1202,7 @@ def test_unexpected_failure_keeps_the_raw_error_as_details():
         sa.plan_3mf = boom
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "fill", "spacing": 1})
+        page.on_message({**selection(sa), "action": "fill", "spacing": 1})
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "failed", ui)
         page.on_message({"action": "poll"})
@@ -1068,7 +1222,7 @@ def test_progress_is_structured_and_counts_only_real_totals():
         sa, log, pending, opened, ui = load(tmp, project)
         sa._current_plate = lambda: 1
         panel = sa._panel
-        panel.on_message({"action": "fill", "spacing": 2})
+        panel.on_message({**selection(sa), "action": "fill", "spacing": 2})
         pump(pending, panel.done.is_set)
         prog = [m["msg"] for m in log["posts"] if m.get("msg") and m["msg"]["code"] == "progress"]
         phases = {m["phase"] for m in prog}
@@ -1108,7 +1262,7 @@ def test_host_language_is_passed_to_the_page():
         log["lang"] = "pt_BR"
         sa.orca.host.app_info = info
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
         assert all(m.get("lang") == "pt_BR" for m in log["posts"] if "text" in m and m.get("job")), "worker posts carry the cached language"
 
@@ -1192,7 +1346,7 @@ def test_result_message_is_structured_and_open_wording_is_neutral():
         sa, log, pending, opened, _ = load(tmp, project)
         sa._current_plate = lambda: 1
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
         final = log["posts"][-1]
         msg = final["msg"]
@@ -1224,12 +1378,12 @@ def test_start_error_is_explained_for_the_page():
         t.make_project(project)
         sa, log, pending, opened, _ = load(tmp, project)
         panel = sa._panel
-        panel.on_message({"action": "arrange", "spacing": -1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": -1})
         msg = log["posts"][-1]
         assert msg["error"] and msg["msg"]["code"] == "start_failed" and msg["msg"]["cause"]["code"] == "bad_number"
         assert msg["text"].startswith("Could not start: Spacing must be a number, 0 mm or more.\nNext: Enter a value")
         assert "Error:" not in msg["text"] and "Details:" not in msg["text"]
-        panel.on_message({"action": "arrange", "spacing": 1, "rotation": "sideways"})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "sideways"})
         assert log["posts"][-1]["msg"]["cause"]["code"] == "bad_rotation" and "rotation" in log["posts"][-1]["text"].lower()
 
 
@@ -1262,7 +1416,7 @@ def test_plugin_loads_without_numpy_and_pillow_and_refuses_to_run():
             assert [rows[i]["status"] for i in ("numpy", "pillow")] == ["missing", "missing"], rows
             assert "ImportError" in rows["numpy"]["detail"] and rows["numpy"]["version"] is None
             for action in ("arrange", "fill"):
-                panel.on_message({"action": action, "spacing": 1})
+                panel.on_message({**selection(sa), "action": action, "spacing": 1})
                 msg = log["posts"][-1]
                 assert msg["error"] and msg["msg"]["cause"] == {"code": "missing_requirements", "names": "numpy, Pillow"}
                 assert msg["text"].startswith("Could not start: Arrange and Fill need numpy, Pillow")
@@ -1280,7 +1434,7 @@ def test_plugin_loads_without_numpy_and_pillow_and_refuses_to_run():
         rows = {r["id"]: r for r in log["posts"][-1]["requirements"]}
         assert rows["numpy"]["status"] == rows["pillow"]["status"] == "ok" and rows["numpy"]["version"]
         sa._current_plate = lambda: 1
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         pump(pending, panel.done.is_set)
         assert not log["posts"][-1]["error"] and len(opened) == 1
 
@@ -1375,7 +1529,7 @@ def test_start_does_not_wait_for_the_first_check():
         assert entered.wait(DEADLINE)
         assert log["posts"][-1]["requirements"][0]["status"] == "unknown"
         began = time.monotonic()
-        panel.on_message({"action": "arrange", "spacing": 1})
+        panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         assert time.monotonic() - began < 5 and sa._session.job.state == "running", "the UI thread waited"
         release.set()
         pump(pending, panel.done.is_set)
@@ -1504,7 +1658,7 @@ def test_unexpected_start_error_is_logged_and_explained():
         def boom(_):
             raise RuntimeError("disk on fire")
         sa._session.start = lambda action, data: boom(data)
-        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         last = log["posts"][-1]
         assert last["msg"]["cause"] == {"code": "unexpected"} and last["error"] and "disk on fire" in last["text"]
         sa._panel.on_message("not a dict")  # ignored, no post
@@ -1525,7 +1679,7 @@ def test_failed_export_leaves_no_job_folder():
                 Path(path).write_bytes(b"partial")
                 raise OSError("export refused")
         sa.orca.host.plater = Plater
-        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         assert "export refused" in log["posts"][-1]["text"] and sa._session.job is None
         assert list((tmp / "storage" / "jobs").iterdir()) == []
 
@@ -1563,7 +1717,7 @@ def test_failed_marker_write_leaves_no_job_folder():
         marker = sa.RUNNING_FILE
         sa.RUNNING_FILE = "missing-dir/RUNNING"  # the marker write fails after the export succeeded
         try:
-            sa._panel.on_message({"action": "arrange", "spacing": 1})
+            sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         finally:
             sa.RUNNING_FILE = marker
         assert log["posts"][-1]["error"] and sa._session.job is None
@@ -1641,7 +1795,7 @@ def test_rearranging_the_opened_copy_keeps_one_suffix_in_its_name():
         started, release = gate(sa)
         release.set()
         for _ in range(10):
-            sa._panel.on_message({"action": "arrange", "spacing": 1})
+            sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
             job = sa._session.job
             name = job.dst.name
             assert len(_re.findall(r"-arranged-\d{8}-\d{6}-[0-9a-f]{6}", name)) == 1, name
@@ -1650,7 +1804,7 @@ def test_rearranging_the_opened_copy_keeps_one_suffix_in_its_name():
             join(job)
             log["project_path"] = str(tmp / "storage" / name)  # OrcaSlicer now has the copy open
         log["project_path"] = str(tmp / "my-arranged-plan.3mf")  # a name that only looks like it is kept whole
-        sa._panel.on_message({"action": "arrange", "spacing": 1})
+        sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         assert sa._session.job.dst.name.startswith("my-arranged-plan-arranged-")
         sa._session.job.cancel()
         join(sa._session.job)
@@ -1694,7 +1848,7 @@ def test_page_copies_sent_as_a_whole_float_are_accepted():
         t.make_project(project)
         sa, log, pending, opened, _ = load(tmp, project)
         started, release = gate(sa)
-        sa._panel.on_message({"action": "fill", "spacing": 2, "copies": 10.0})
+        sa._panel.on_message({**selection(sa), "action": "fill", "spacing": 2, "copies": 10.0})
         job = sa._session.job
         assert job is not None and job.p.copies == 10 and type(job.p.copies) is int, log["posts"][-1]
         job.cancel()
@@ -1751,7 +1905,7 @@ def test_pruning_never_removes_a_job_another_window_is_running():
         started, release = gate(sa)
         page = page_of(sa, log)
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         assert started.wait(DEADLINE)
         jobs = tmp / "storage" / "jobs"
@@ -1828,7 +1982,7 @@ def test_a_result_finished_before_the_saving_post_is_not_overwritten():
             self.lock = RacingLock(self)
         sa._Job.__init__ = init
         try:
-            page.on_message({"action": "arrange", "spacing": 1})
+            page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
             job = sa._session.job
             join(job)
         finally:
@@ -1852,14 +2006,14 @@ def test_a_worker_that_cannot_start_leaves_no_stuck_job():
             raise PermissionError("threads are not allowed")
         threading.Thread.start = denied
         try:
-            page.on_message({"action": "arrange", "spacing": 1})
+            page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         finally:
             threading.Thread.start = real
         last = log["page_posts"][-1][0]
         assert last["error"] and not last["busy"] and "threads are not allowed" in last["text"], last
         assert sa._session.job is None or not sa._session.job.active
         assert list((tmp / "storage" / "jobs").iterdir()) == [], "the snapshot and its running marker are left"
-        page.on_message({"action": "arrange", "spacing": 1})  # the next click runs
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # the next click runs
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "done", ui)
         # After a finished job, a worker that cannot start announces nothing: the page never hears of a new job
@@ -1867,7 +2021,7 @@ def test_a_worker_that_cannot_start_leaves_no_stuck_job():
         seen = len(log["page_posts"])
         threading.Thread.start = denied
         try:
-            page.on_message({"action": "arrange", "spacing": 1})
+            page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
         finally:
             threading.Thread.start = real
         posts = [m for m, *_ in log["page_posts"][seen:]]
@@ -2018,7 +2172,7 @@ def test_a_poll_never_sees_a_finished_job_with_its_running_text():
         sa._Job.__init__, real_plan = init, sa.plan_3mf
         sa.plan_3mf = broken
         try:
-            page.on_message({"action": "arrange", "spacing": 1})
+            page.on_message({**selection(sa), "action": "arrange", "spacing": 1})
             join(sa._session.job)
         finally:
             sa._Job.__init__, sa.plan_3mf = real_init, real_plan
@@ -2094,7 +2248,7 @@ def test_a_broken_mesh_never_stops_the_plugin():
         page.on_load()
         assert "organizer" not in registry().entries
         page.get_ui()
-        page.on_message({"action": "arrange", "spacing": 1})  # Arrange still runs
+        page.on_message({**selection(sa), "action": "arrange", "spacing": 1})  # Arrange still runs
         job = sa._session.job
         drive_page(page, log, lambda: job.state == "done", ui)
 
@@ -2155,27 +2309,34 @@ def test_saved_copies_are_listed_and_old_ones_removed_only_when_asked():
         log["project_path"] = str(tmp / "via-link" / open_now.name)  # the same file, spelled another way
         page.on_message({"action": "poll"})
         copies = log["page_posts"][-1][0]["copies"]
-        assert copies == {"count": 4, "bytes": 1500, "old": 2, "old_bytes": 300, "days": sa.COPIES_OLD_DAYS}, copies
-        page.on_message({"action": "remove_copies"})
+        token = copies["token"]
+        assert copies == {"count": 4, "bytes": 1500, "old": 2, "old_bytes": 300, "days": sa.COPIES_OLD_DAYS,
+                          "token": token}, copies
+        page.on_message({"action": "remove_copies", "token": token})
         last = log["page_posts"][-1][0]
-        assert last["removed"] == {"count": 2, "bytes": 300, "failed": 0}, last
+        recovery = Path(last["removed"]["recovery"])
+        assert recovery.parent == storage and recovery.name.startswith("removed-")
+        assert last["removed"] == {"count": 2, "bytes": 300, "failed": 0, "recovery": str(recovery)}, last
+        assert (recovery / a.name).read_bytes() == b"x" * 100
         assert last["copies"] == {"count": 2, "bytes": 1200, "old": 0, "old_bytes": 0, "days": sa.COPIES_OLD_DAYS}
         assert not a.exists() and not b.exists() and open_now.exists() and new.exists() and other.exists()
+        assert [p.read_bytes() for p in storage.glob("removed-*/*.3mf") if p.name == a.name] == [b"x" * 100]
         page.on_message({"action": "poll"})
         assert "removed" not in log["page_posts"][-1][0], "a poll does not repeat the removal's outcome"
 
         c = copy("F-arranged-20261101-101010-ffffff.3mf", 50, old)  # one that cannot be removed: counted, kept
-        real = sa.Path.unlink
+        token = sa._session.copies()["token"]
+        real = sa.Path.rename
 
         def refuse(self, *args, **kw):
             if self == c:
                 raise PermissionError("in use")
             return real(self, *args, **kw)
-        sa.Path.unlink = refuse
+        sa.Path.rename = refuse
         try:
-            page.on_message({"action": "remove_copies"})
+            page.on_message({"action": "remove_copies", "token": token})
         finally:
-            sa.Path.unlink = real
+            sa.Path.rename = real
         assert log["page_posts"][-1][0]["removed"] == {"count": 0, "bytes": 0, "failed": 1} and c.exists()
 
 
@@ -2187,8 +2348,158 @@ def test_saved_copies_are_unknown_until_storage_is():
         sa, log, pending, opened, ui = load(tmp, project)
         sa._storage_dir["path"] = None
         assert sa._session.copies() is None
-        sa._session.remove_copies()  # nothing known, nothing removed, no error
-        assert log["posts"][-1].get("removed") == {"count": 0, "bytes": 0, "failed": 0}
+        sa._session.remove_copies()
+        assert log["posts"][-1]["removed"]["unavailable"]
+
+
+def old_copy(folder, name):
+    path = folder / f"{name}-arranged-20261101-010203-aaaaaa.3mf"
+    path.write_bytes(b"old")
+    old = time.time() - 8 * 86400
+    os.utime(path, (old, old))
+    return path
+
+
+def test_cleanup_requires_the_unchanged_offer_and_a_readable_folder():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        sa, log, *_ = load(tmp, tmp / "source.3mf")
+        session, folder = sa._session, Path(sa._storage_path())
+        folder.mkdir(exist_ok=True)
+        a, b = old_copy(folder, "A"), old_copy(folder, "B")
+        log["project_path"] = str(a)
+
+        def remove(token):
+            session.on_message({"action": "remove_copies", "token": token})
+            return log["posts"][-1]
+
+        def offered():
+            offer = session.copies()
+            assert offer["token"] == session.copies()["token"]
+            return offer["token"]
+
+        assert remove(None)["removed"]["changed"]
+        token = offered()
+        log["project_path"] = str(b)  # same count, different candidate
+        assert remove(token)["removed"]["changed"] and a.exists() and b.exists()
+        token = offered()
+        log["project_path"] = str(tmp / "another.3mf")  # one becomes two
+        assert remove(token)["copies"]["old"] == 2 and a.exists() and b.exists()
+        token = offered()
+        old = a.stat().st_mtime_ns
+        a.rename(tmp / "backup")
+        a.write_bytes(b"new")
+        os.utime(a, ns=(old, old))
+        assert remove(token)["removed"]["changed"] and a.read_bytes() == b"new" and b.exists()
+        token = offered()
+        c = old_copy(folder, "C")
+        assert remove(token)["removed"]["changed"] and len(outputs(tmp)) == 3
+        token = offered()
+        c.write_bytes(b"edited")
+        assert remove(token)["removed"]["changed"] and len(outputs(tmp)) == 3
+        token = offered()
+        real = Path.iterdir
+        def denied(path):
+            if path == folder:
+                raise PermissionError("listing denied")
+            return real(path)
+        Path.iterdir = denied
+        try:
+            reply = remove(token)
+            assert reply["removed"]["unavailable"] and reply["copies"] is None
+        finally:
+            Path.iterdir = real
+        assert remove(token)["removed"]["changed"] and len(outputs(tmp)) == 3
+
+
+def test_cleanup_detects_a_replacement_during_the_move():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        sa, log, *_ = load(tmp, tmp / "source.3mf")
+        folder = Path(sa._storage_path())
+        a, b = old_copy(folder, "A"), old_copy(folder, "B")
+        token = sa._session.copies()["token"]
+        rename = Path.rename
+
+        def replace(path, dst):
+            if path == a:
+                rename(path, tmp / "original")
+                path.write_bytes(b"other work")
+            return rename(path, dst)
+
+        Path.rename = replace
+        try:
+            sa._session.remove_copies(token)
+        finally:
+            Path.rename = rename
+        removed = log["posts"][-1]["removed"]
+        assert removed.get("changed") and removed["count"] == 0
+        assert a.read_bytes() == b"other work" and b.read_bytes() == b"old"
+
+
+def test_publishing_does_not_touch_a_replaced_stage_or_existing_marker():
+    for mode in ("stage", "marker", "destination"):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            src = tmp / "test.3mf"
+            t.make_project(src)
+            sa, log, pending, opened, _ = load(tmp, src)
+            sa._panel.on_message({**selection(sa), "action": "arrange", "spacing": 1, "rotation": "keep"})
+            job = sa._session.job
+            join(job)
+            assert job.state == "ready"
+            marker = job.dst.parent / f"last-copy.{job.id}"
+            other = {"stage": job.stage, "marker": marker, "destination": job.dst}[mode]
+            other.write_bytes(b"previous work")
+            job.finish(open_now=True)
+            assert job.state == "failed" and not opened and job.path is None
+            assert other.read_bytes() == b"previous work"
+            assert mode == "destination" or not job.dst.exists()
+            assert mode == "marker" or not marker.exists()
+
+
+def test_cleanup_protects_other_windows_aliases_and_the_last_success_after_restart():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        src = tmp / "source.3mf"
+        t.make_project(src)
+        a, left, *_ = load(tmp, src)
+        folder = Path(a._storage_path())
+        folder.mkdir(exist_ok=True)
+        old = old_copy(folder, "A")
+        token = a._session.copies()["token"]
+        b, right, *_ = load(tmp, src)
+        right["project_path"] = str(old)
+        a._session.on_message({"action": "remove_copies", "token": token})
+        assert old.exists() and left["posts"][-1]["removed"]["changed"]
+        assert a._session.copies()["busy"] and not a._session.copies()["old"]
+        right["plate_index"] = 0
+        b._session.on_message({**selection(b), "action": "arrange", "rotation": "keep", "spacing": 1})
+        job = b._session.job
+        join(job)
+        job.finish(open_now=False)
+        age = time.time() - 8 * 86400
+        os.utime(job.path, (age, age))
+        right["project_path"] = str(job.path)
+        assert not a._session.copies()["old"] and job.path.exists()
+        src.write_bytes(b"invalid project")
+        b._session.on_message({**selection(b), "action": "arrange", "spacing": 1})
+        join(b._session.job)
+        assert b._session.job.state == "failed"
+        page_of(a, left).on_unload()
+        page_of(b, right).on_unload()
+        c, current, *_ = load(tmp, src)
+        alias = tmp / "alias.3mf"
+        alias.symlink_to(old)
+        current["project_path"] = str(alias)
+        assert c._session.copies()["old"] == 0
+        current["project_path"] = str(src)
+        offer = c._session.copies()
+        assert offer["old"] == 1 and offer["old_bytes"] == 3
+        c._session.on_message({"action": "remove_copies", "token": offer["token"]})
+        assert not old.exists() and job.path.exists()
+        assert current["posts"][-1]["removed"]["count"] == 1
+        page_of(c, current).on_unload()
 
 
 def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
@@ -2203,6 +2514,14 @@ def test_dependencies_are_ranged_and_ci_tests_the_same_ranges():
 
 
 if __name__ == "__main__":
+    test_click_requires_the_same_plate_and_project_before_export()
+    test_poll_can_acknowledge_a_lost_start_without_publishing_before_cancel()
+    test_cancel_after_staging_reports_a_locked_file_and_retries_only_that_file()
+    test_failed_start_preserves_preferences_on_disk_and_in_memory()
+    test_cleanup_requires_the_unchanged_offer_and_a_readable_folder()
+    test_cleanup_detects_a_replacement_during_the_move()
+    test_publishing_does_not_touch_a_replaced_stage_or_existing_marker()
+    test_cleanup_protects_other_windows_aliases_and_the_last_success_after_restart()
     test_saved_copies_are_listed_and_old_ones_removed_only_when_asked()
     test_saved_copies_are_unknown_until_storage_is()
     test_dependencies_are_ranged_and_ci_tests_the_same_ranges()

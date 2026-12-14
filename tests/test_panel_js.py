@@ -42,6 +42,9 @@ def english_fixtures() -> list[dict]:
                         "text": sa.failure_text(action, label, cause, "d"), "error": True})
         out.append({"msg": {"code": "start_failed", "cause": cause, "detail": "d"},
                     "text": sa.start_failed_text(cause, "d"), "error": True})
+    cause = {"code": "bad_settings", "whole": True, "key": "plater_id"}
+    out.append({"msg": {**ref, "action": "fill", "code": "failed", "cause": cause},
+                "text": sa.failure_text("fill", label, cause, ""), "error": True})
     cause = {"code": "unexpected"}
     out.append({"msg": {**ref, "action": "fill", "code": "failed", "cause": cause, "detail": "boom"},
                 "text": sa.failure_text("fill", label, cause, "boom"), "error": True})
@@ -51,6 +54,8 @@ def english_fixtures() -> list[dict]:
                 "text": sa.save_failed_text(label, "disk full"), "error": True})
     for code, text in (("cancelled", sa.CANCELLED), ("cancelling", "cancelling…"), ("saving", "saving the arranged copy…")):
         out.append({"msg": {**ref, "action": "arrange", "code": code}, "text": f"{label}: {text}"})
+    out.append({"msg": {**ref, "code": "cancelled", "remaining": "/example/arranged.tmp"},
+                "text": f"{label}: {sa.CANCEL_REMAINS} /example/arranged.tmp"})
     out.append({"msg": {"stem": None, "plate": 1, "action": "arrange", "code": "cancelled"},
                 "text": f"untitled, plate 1: {sa.CANCELLED}"})
     out.append({"msg": None, "text": "unused", "stale": f"The run below is for {label}, not the current selection.",

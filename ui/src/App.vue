@@ -24,18 +24,15 @@ const idle = computed(() => !state.busy && !state.resultVisible);
 
 const prime = usePrimeVue();
 const englishLocale = { ...prime.config.locale } as PrimeVueLocaleOptions;
-const portugueseLocale = {
-  ...englishLocale,
-  ...primeVueOptions('pt-BR').locale,
-  aria: { ...englishLocale.aria, ...primeVueOptions('pt-BR').locale?.aria },
-} as PrimeVueLocaleOptions;
-
 watchEffect(() => {
   document.documentElement.lang = lang.value;
   document.title = s.value.title;
-  // PrimeVue's own labels: the shared table has pt-BR, English is the default. The controls used here (button, number
-  // field, radio, message) show none of them, so the other languages need no table (tests/languages.test.ts checks).
-  prime.config.locale = lang.value === 'pt-BR' ? portugueseLocale : englishLocale;
+  const locale = primeVueOptions(lang.value).locale;
+  prime.config.locale = {
+    ...englishLocale,
+    ...locale,
+    aria: { ...englishLocale.aria, ...locale?.aria },
+  } as PrimeVueLocaleOptions;
 });
 
 // Focus requests come from the store (it knows what had focus before the controls changed).

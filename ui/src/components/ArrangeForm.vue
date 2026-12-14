@@ -11,7 +11,7 @@ import { MAX_COPIES, type Rotation } from '../protocol';
 import { useOrganizer } from '../useOrganizer';
 import SavedCopies from './SavedCopies.vue';
 
-const { s, lang, state, goLabel, fillLabel, blockedBy, run, recheck, setSpacing, setRotation, setCopies } = useOrganizer();
+const { s, lang, state, goLabel, fillLabel, blockedBy, blockedText, ctxProblem, run, recheck, setSpacing, rejectPaste, setRotation, setCopies } = useOrganizer();
 
 const locale = computed(() => localeOf(lang.value));
 // PrimeVue takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
@@ -24,14 +24,32 @@ function onSpacingKey(event: KeyboardEvent) {
   event.stopPropagation();
   event.target?.dispatchEvent(new KeyboardEvent('keypress', { key: decimal.value, bubbles: true, cancelable: true }));
 }
+// Accept the whole value. A single comma or point is always decimal. With grouping,
+// both delimiters must match the locale, and each group after the first has three digits.
+function parseSpacing(text: string): number {
+  if (/^(?:\d+|\d*[.,]\d{1,3})$/.test(text)) return Number(text.replace(',', '.'));
+  const parts = new Intl.NumberFormat(locale.value).formatToParts(12345.6);
+  const group = parts.find((part) => part.type === 'group')?.value;
+  if (!group) return NaN;
+  const [whole, fraction, extra] = text.split(decimal.value);
+  if (extra !== undefined || (fraction !== undefined && !/^\d{1,3}$/.test(fraction))) return NaN;
+  const groups = whole.split(group.trim() ? group : /[ \u00a0\u202f]/);
+  if (groups.length < 2 || !/^\d{1,3}$/.test(groups[0]) || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return NaN;
+  return Number(groups.join('') + (fraction ? '.' + fraction : ''));
+}
 function onSpacingPaste(event: ClipboardEvent) {
-  const text = (event.clipboardData?.getData('text') ?? '').replace(/mm/i, '').trim();
-  const value = /^\d*[.,]\d+$|^\d+[.,]?$/.test(text) ? Number(text.replace(',', '.')) : Number(text.split(decimal.value).map((part) => part.replace(/\D/g, '')).join('.'));
-  if (!/[.,]/.test(text) || text.includes('-') || !Number.isFinite(value)) return; // integers and negatives: PrimeVue's own paste
   event.preventDefault();
   event.stopPropagation();
-  setSpacing(value);
+  const text = (event.clipboardData?.getData('text') ?? '').trim().replace(/\s*mm$/i, '');
+  const value = parseSpacing(text);
+  // PrimeVue reads the DOM input on blur, which may happen before Vue updates the model.
+  if (event.target instanceof HTMLInputElement) {
+    event.target.value = Number.isFinite(value) ? value.toLocaleString(locale.value) + ' mm' : '';
+  }
+  if (Number.isFinite(value)) setSpacing(value);
+  else rejectPaste();
 }
+
 const rotations = computed<{ value: Rotation; label: string }[]>(() => [
   { value: 'auto', label: s.value.optAuto },
   { value: 'right', label: s.value.optRight },
@@ -43,7 +61,14 @@ const spacingPt = computed(() => ({
 }));
 // A disabled action points at the one sentence that says why (a run in progress, no answer from the plugin, no project,
 // nothing to arrange, a missing requirement: store `blockedBy`), after its own description.
-const describedBy = (id: string) => [id, blockedBy.value].filter(Boolean).join(' ');
+// Dismissible notices can disappear while their reason still applies.
+const reason = computed(() => {
+  if (blockedBy.value === 'req-hint') return blockedText.value;
+  if (blockedBy.value === 'context-problem') return ctxProblem.value;
+  if (blockedBy.value === 'offline') return s.value.offline;
+  return '';
+});
+const describedBy = (id: string) => [id, reason.value ? blockedBy.value + '-reason' : blockedBy.value].filter(Boolean).join(' ');
 const off = computed(() => !!blockedBy.value);
 // What Arrange and Fill need and could not be loaded. While everything is there the page says nothing about it.
 const missingReqs = computed(() => state.requirements.filter((r) => r.status === 'missing'));
@@ -70,9 +95,10 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
         fluid
         @update:model-value="setSpacing"
       />
-      <Message v-if="state.validation" id="spacing-error" severity="error" :closable="false">{{ s.spacingErr }}</Message>
+      <Message v-if="state.validation" id="spacing-error" severity="error" :closable="false">{{ state.pasteError ? s.spacingPasteErr : s.spacingErr }}</Message>
     </div>
 
+    <span v-if="reason" :id="blockedBy + '-reason'" class="oui-sr">{{ reason }}</span>
     <div class="actions">
       <Button id="go" :label="goLabel" :disabled="off" :aria-describedby="describedBy('go-help')" :title="s.goHelp" @click="run('arrange')">
         <template #icon><OuiIcon :icon="arrange" :size="14" /></template>

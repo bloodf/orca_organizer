@@ -83,7 +83,7 @@ export function describe(lang: Lang, ref: (m: JobMsg) => string, m: JobMsg): Des
     case 'cancelling':
       return { lines: split('info', 'info', t.cancelling(args)), progress: null };
     case 'cancelled':
-      return { lines: split('info', 'info', t.cancelled(args)), progress: null };
+      return { lines: split('info', 'info', m.remaining ? t.cancelRemaining(args) + ' ' + m.remaining : t.cancelled(args)), progress: null };
     case 'saving':
       return { lines: split('info', 'info', t.saving(args)), progress: null };
     case 'failed': {

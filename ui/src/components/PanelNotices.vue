@@ -4,20 +4,25 @@ import { OuiBanner, OuiIcon } from '@orca-plugins/ui-foundation/src/components';
 import { refresh } from '@orca-plugins/ui-foundation/src/icons';
 import { useOrganizer } from '../useOrganizer';
 
-const { s, state, staleText, ctxProblem, ctxDetail, blockedText, empty, retry } = useOrganizer();
+const { s, state, staleText, ctxProblem, ctxDetail, blockedText, empty, retry, poll } = useOrganizer();
 </script>
 
 <template>
   <!-- Page-level states, each said once; Arrange and Fill point at the one that turns them off (store `blockedBy`). The key
        names the condition, so a dismissed banner comes back when that changes, and `show` binds it to the condition: once
        that clears, a dismissal is forgotten. Offline and an unreadable project interrupt (alert); the others inform. -->
-  <OuiBanner :show="state.offline" id="offline" tone="error" :title="s.offline" dismissible :dismiss-key="`offline:${state.offlineAt}`" :close-label="s.close">
-    <span id="offline-text">{{ s.offlineHelp }}</span>
+  <OuiBanner :show="state.offline" id="offline" tone="error" :title="s.offline" :dismissible="!state.bridgeMissing" :dismiss-key="`offline:${state.offlineAt}`" :close-label="s.close">
+    <span id="offline-text">{{ state.bridgeMissing ? s.bridgeMissing : s.offlineHelp }}</span>
     <template #actions>
       <!-- The page retries by itself: asking now is a small extra, not the way out. -->
       <Button id="retry" :label="state.retrying ? s.retrying : s.retry" severity="secondary" text size="small" :loading="state.retrying" @click="retry()">
         <template #icon><OuiIcon :icon="refresh" :size="14" /></template>
       </Button>
+    </template>
+  </OuiBanner>
+  <OuiBanner :show="state.launchMissing" id="launch-missing" tone="warn" :title="s.launchMissing">
+    <template #actions>
+      <Button id="check-run" :label="s.checkRun" severity="secondary" text size="small" @click="poll()" />
     </template>
   </OuiBanner>
   <!-- No project to arrange: it interrupts (alert). What the host answered is behind Technical details. -->
@@ -33,6 +38,6 @@ const { s, state, staleText, ctxProblem, ctxDetail, blockedText, empty, retry } 
 <style scoped>
 /* "Tentar novamente" / "Erneut versuchen" at the dock zoomed to 200 % (140 px): the label wraps instead of overflowing. */
 #offline :deep(.oui-banner-actions) { min-width: 0; max-width: 100%; }
-#retry { white-space: normal; }
+#retry, #check-run { white-space: normal; }
 #retry :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 </style>
