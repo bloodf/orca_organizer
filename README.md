@@ -21,7 +21,7 @@
 
 ## ✨ What it does
 
-OrcaSlicer's built-in Arrange treats every object as its convex hull, so concave parts such as snowflakes, stars, combs and letters are spaced as if they were discs or boxes. Organizer arranges a plate by each object's real top-down outline, so arms and teeth interlock and more parts fit. **Fill** then adds copies of the plate's objects until nothing more fits. The result is saved as a new project file and opened in OrcaSlicer; your original file is never modified.
+OrcaSlicer's built-in Arrange treats every object as its convex hull, so concave parts such as snowflakes, stars, combs and letters are spaced as if they were discs or boxes. Organizer arranges a plate by each object's real top-down outline, so arms and teeth interlock and more parts fit. **Fill** adds copies of the parts that fit. Organizer saves a new project file and asks OrcaSlicer to open it. Your original file stays unchanged.
 
 <p align="center">
   <picture>
@@ -63,17 +63,17 @@ From a file:
     </td>
     <td width="50%" valign="top">
       <img alt="Fill the plate with copies: the panel adding copies, 17 so far" src="assets/orca-cloud/orca_organizer-feature-02-fill-en.png" width="100%">
-      <p><b>Fill the plate with copies</b><br>Fill adds copies of the plate's objects, one object at a time in turn, until nothing more fits or the number you set is reached.</p>
+      <p><b>Fill the plate with copies</b><br>Fill takes turns adding copies of the originals that fit. It stops when the plate is full or reaches your copy limit.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img alt="Set spacing and rotation: the Advanced section with the three rotation options and the copy limit" src="assets/orca-cloud/orca_organizer-feature-03-spacing-en.png" width="100%">
-      <p><b>Set spacing and rotation</b><br>Set the gap in millimetres and choose automatic rotation, only 90° steps, or no rotation at all.</p>
+      <p><b>Set spacing and rotation</b><br>Set the gap in millimetres and choose any angle, alignment to the bed axes, or no rotation.</p>
     </td>
     <td width="50%" valign="top">
       <img alt="Review the arranged plate: the result with 14 objects placed and the saved copy" src="assets/orca-cloud/orca_organizer-feature-04-review-en.png" width="100%">
-      <p><b>Review the arranged plate</b><br>The result opens as a new project file, with what was placed and what did not fit listed in the panel.</p>
+      <p><b>Review the arranged plate</b><br>Organizer saves a separate project. The panel lists the placed parts and any that did not fit.</p>
     </td>
   </tr>
 </table>
@@ -82,13 +82,13 @@ From a file:
 |---|---|---|
 | | Overhangs | Each footprint is the whole 3D model projected straight down, so nothing is placed under another part's overhang. |
 | | Bed edge and excluded areas | The spacing is also kept from the bed edge and from the printer's excluded areas. |
-| | Prime tower | On multi-colour plates with the prime tower enabled, its area is kept free, brim included. The depth is an estimate until you slice. |
+| | Prime tower | On multi-colour plates with the tower enabled and its position saved, Organizer reserves its estimated footprint, including the brim. |
 | | Print by object | Parts stay at least the printer's extruder clearance radius apart, and are arranged as convex hulls, because that is what Orca checks. |
 | | Repeating patterns | For copies of the same part, the plugin finds how tightly two copies nest, tiles the bed with that pattern and fits the rest into the gaps. |
 | | Finer retry | If parts are left over, the plate is tried once more on a 0.25 mm grid, which lets tight shapes interlock. |
-| | Order quantities | *Most copies to add when filling* stops Fill at a set number, 12 for an order of 12. Empty fills the plate, up to 300 copies per run. |
-| | Remembered settings | Spacing, rotation and the copy limit of the last run come back after OrcaSlicer restarts. |
-| | Progress and Cancel | A run shows its phase and count. **Cancel** stops it at the next checkpoint, and nothing is written or opened. |
+| | Order quantities | *Most copies to add when filling* limits additional copies. For 12 of one part including the original, enter 11. Leave it blank to add up to 300. |
+| | Remembered settings | Spacing, rotation and the copy limit of the last run that started come back after OrcaSlicer restarts. |
+| | Progress and Cancel | A run shows its phase and count. **Cancel** stops it at the next checkpoint. A cancelled job never publishes or opens an arranged copy. If a temporary file remains, the panel shows its path and a retry button. |
 | | Nothing else changes | Colours, painting, modifiers, per-object settings and the other plates are kept as they are. |
 | | Command line | The nesting core also runs on 3MF files outside OrcaSlicer. See [how it works](docs/how-it-works.md#command-line). |
 
@@ -97,31 +97,33 @@ From a file:
 
 1. Select the plate you want to arrange in OrcaSlicer.
 2. Click the **Organizer** tab in the main window. It shows the project and the selected plate, and follows your selection.
-3. Set **Spacing between parts** and click **Arrange plate N**. To add copies as well, click **Fill plate N** instead.
-4. Allow the launch prompt the first time. This is how the plugin opens the arranged copy.
-5. Read the result. It says how many parts were placed, lists any that did not fit (they are moved into a row above the plate) and says whether OrcaSlicer was asked to open the copy. **Open in OrcaSlicer** loads it, and **Copy path** gives you where it was saved.
+3. Set **Spacing between parts** and click **Arrange plate N**. To add copies as well, click **Fill plate N**. Paste a number with up to three decimal places and an optional `mm`. If the project or plate changes, check the updated selection and click again.
+4. Allow the launch prompt the first time you want to open an arranged copy.
+5. Check the result for the number placed and the list of parts parked above the plate. **Open in OrcaSlicer** asks Orca to open the copy. **Copy path** copies its full location.
 6. Slice and check the plate in OrcaSlicer before printing.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/orca_organizer-screen-advanced-dark-en.png">
-    <img alt="The Organizer tab with Advanced open: Any angle, 90° steps only, Do not rotate, and Most copies to add when filling" src="assets/readme/orca_organizer-screen-advanced-light-en.png" width="100%">
+    <img alt="The Organizer tab with Advanced open: rotation options and the limit on extra copies" src="assets/readme/orca_organizer-screen-advanced-light-en.png" width="100%">
   </picture>
 </p>
 
-Under **Advanced**, *90° steps only* turns parts only by quarter turns, so parts that are square to the bed stay square to it. *Do not rotate* turns rotation off and only moves parts. Both fit fewer parts than *Any angle*.
+Under **Advanced**, *Keep angle or align to bed axes* lets a part keep its current angle or turn to 0°, 90°, 180° or 270° relative to the bed. For example, a part at 30° can turn to 90°. *Do not rotate* preserves the current angle. *Any angle* tries more orientations and can fit more parts.
+
+If a start goes unconfirmed, choose **Check status** and check **Saved copies** before starting again. The panel never repeats the action automatically.
 
 Where OrcaSlicer has no plugin tabs, click **Run** on *Shape-Aware Arrange* in the **Plugins** window (see [Install](#-install)). It opens the same controls in a panel docked on the right, and both entries share one run.
 
-The spacing is the gap between the parts' top-down outlines and is never undercut. Positions sit on a 0.5 mm grid, so the real gap is typically about 1 mm larger, up to about 2 mm along slanted edges. The details of every step are in [how it works](docs/how-it-works.md).
+Organizer uses the requested spacing as a minimum gap between the top-down outlines of placed parts. Stationary parts extending onto the selected plate also occupy space. Positions sit on a 0.5 mm grid, so the real gap is typically about 1 mm larger, up to about 2 mm along slanted edges. The details of every step are in [how it works](docs/how-it-works.md).
 
 ## 🔒 Privacy and safety
 
 Organizer works on your computer and makes no network connection. The panel is one offline page embedded in the plugin file, and its tests load it under a content security policy that allows no connections. OrcaSlicer itself downloads `numpy` and `pillow` when the plugin is first installed.
 
-It reads the open project by asking OrcaSlicer to export a copy of it, unsaved changes included. It writes only to the plugin's storage folder: the arranged copies (`<project>-arranged-<date>-<time>-<id>.3mf`), `settings.json` with the last spacing, rotation and copy limit (plus a `settings.json.lock` file used while saving it), the panel icon `organizer-icon.png`, short-lived `*.tmp` files while saving, and a project snapshot in `jobs/<id>/` for each run. The snapshot of a finished or cancelled run is removed; a failed run's is kept for diagnosis. It keeps the 10 newest snapshots and removes any older than 30 days.
+OrcaSlicer exports a snapshot of the open project, including unsaved changes. Organizer writes inside plugin storage. It keeps arranged copies (`<project>-arranged-<date>-<time>-<id>.3mf`), `settings.json`, `organizer-icon.png`, lock files, last-copy markers, recovery folders and temporary files. It tries to remove each job's snapshot from `jobs/<id>/` on success or cancellation. Failed jobs keep snapshots for diagnosis. Organizer retains up to 10 recent job folders and prunes inactive ones older than 30 days.
 
-It never modifies your original project file, never overwrites an earlier arranged copy and deletes one only when you ask (see below). It asks for two permissions: threads, to work in the background, and launch, to ask OrcaSlicer to open the arranged copy.
+The plugin leaves the original project and earlier arranged copies intact. It requests permission to run background threads and to ask OrcaSlicer to open the new copy.
 
 The footprint is the model's geometry only. Part brims, supports, skirts and travel moves are not included, and the prime tower is an estimate. The result is an arrangement, not a print check.
 
@@ -130,7 +132,7 @@ The footprint is the model's geometry only. Part brims, supports, skirts and tra
 <details>
 <summary>Why does it open a copy instead of moving the parts in my project?</summary>
 
-OrcaSlicer 2.5 plugins can read the model but cannot move objects. The plugin exports a copy of the project, rewrites only the object positions in it, saves it as a new file and asks OrcaSlicer to open it.
+Organizer exports a snapshot, updates the positions in that copy and registers any extra instances added by Fill. The original project has no changes to undo. To go back, return to the source project or open an earlier copy.
 </details>
 
 <details>
@@ -166,25 +168,29 @@ The tab needs an OrcaSlicer with plugin pages, and the number of visible tabs is
 <details>
 <summary>Where are the arranged copies, and can I delete them?</summary>
 
-In the plugin's storage folder. The result shows the full path, and <b>Copy path</b> copies it. <b>Saved copies</b>, under the Organizer's controls, shows how many copies the folder holds and their size. <b>Remove copies older than 7 days</b> removes those after you confirm; newer copies and the copy open in OrcaSlicer stay. The plugin never removes a copy on its own.
+The plugin stores arranged copies in its storage folder. <b>Copy path</b> copies the full path. The result displays the path if the file could not be opened or the path could not be copied.
+
+<b>Saved copies</b> shows how many arranged files are in the folder and their size. Review any edits and close other OrcaSlicer windows before using <b>Move copies older than 7 days</b>. The current project and last successful copy stay in place. If the selection or eligible files change, review and confirm again.
+
+The panel shows the recovery folder (`removed-<id>`) after the move. You can open a file there or move it back. To free space, review and manually delete files you no longer need. Organizer cannot detect every file open in another application. See [Saved copies](docs/how-it-works.md#saved-copies) for details.
 </details>
 
 <details>
 <summary>How long does a run take?</summary>
 
-A plate whose parts all fit takes a few seconds. A crowded plate that overflows takes about 20 seconds (18 snowflakes of 80 mm), because the finer retry runs too. The work runs in the background, so OrcaSlicer stays usable.
+It depends on the parts, the angles to try and your computer. A crowded plate may need a second attempt on a finer grid. Exporting the snapshot can briefly pause the window. The arrangement then runs in the background and the panel shows progress.
 </details>
 
 <details>
 <summary>Does it account for brims, supports and the prime tower?</summary>
 
-Brims, supports and skirts are not included in the footprint. The prime tower's area is kept free on multi-colour plates, but its depth is only known after slicing, so the plugin reserves an estimate at least as deep as the tower is wide. Check the plate in OrcaSlicer after slicing.
+Brims, supports and skirts are outside the part footprint. The prime tower estimate includes its own brim. If the project has no tower coordinates, Organizer reserves no tower space. If just one coordinate is missing, the run stops. Check the plate and the actual tower depth in OrcaSlicer after slicing.
 </details>
 
 <details>
 <summary>The arranged copy opened in a second OrcaSlicer window.</summary>
 
-That is OrcaSlicer's default on macOS, Windows and Linux: a project opened from outside goes to a new window unless single-instance mode is on (Preferences). Your original project stays open, unchanged, in the first window. OrcaSlicer offers plugins no way to load a project into the current window yet. If no launcher is found, the panel shows the file path so you can open it by hand.
+Organizer asks the operating system to open a separate file. OrcaSlicer controls which window it opens in. Check your single-instance setting in Preferences. If the copy does not appear, check for unsaved changes and use the saved path to open it manually.
 </details>
 
 <details>
