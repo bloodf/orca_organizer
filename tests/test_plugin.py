@@ -2524,6 +2524,9 @@ if __name__ == "__main__":
     test_cleanup_protects_other_windows_aliases_and_the_last_success_after_restart()
     test_saved_copies_are_listed_and_old_ones_removed_only_when_asked()
     test_saved_copies_are_unknown_until_storage_is()
+    if os.name == "posix":
+        import subprocess
+        subprocess.run([sys.executable, "-IB", str(ROOT / "tests" / "test_project_files.py")], check=True, timeout=DEADLINE)
     test_dependencies_are_ranged_and_ci_tests_the_same_ranges()
     test_arrange_runs_off_ui_thread_and_finishes_on_it()
     test_fill_button_adds_copies()

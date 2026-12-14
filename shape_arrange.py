@@ -25,6 +25,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import functools
+import hashlib
 import importlib
 import json
 import math
@@ -4820,10 +4821,7 @@ def _summary(report: dict, p: Params) -> str:
 
 
 class _Job:
-    """The UI thread exports and admits a job. The worker plans and stages its private ZIP.
-    Only finish() on the UI thread publishes and launches it, after the relay or a poll.
-    Cancel can win until then. The session survives page closure and reload.
-    """
+    """The worker stages a ZIP. Only the UI thread publishes it, unless cancelled first."""
 
     ACTIVE = ("running", "ready", "writing")
 
@@ -4838,7 +4836,7 @@ class _Job:
         self.error = False
         self.seen = session.clock()  # last time a visible panel talked to this job
         self.cancelled = threading.Event()
-        self.lock = threading.RLock()  # state changes and their posts, worker vs UI thread (post() takes it too)
+        self.lock = threading.RLock()  # post() may reenter on the UI thread
 
     @property
     def active(self) -> bool:
@@ -4880,7 +4878,7 @@ class _Job:
 
     def _end(self, state: str, text: str, msg: dict | None = None):
         """Final state. The caller must not hold the lock."""
-        with self.lock:  # state, text and message change together: a poll must never mix the old and the new
+        with self.lock:  # publish one consistent snapshot to polls
             self.state, self.error = state, state == "failed"
             self.text, self.msg = text, {**self._ref(), **msg} if msg else None
             final = self.msg
@@ -4892,7 +4890,7 @@ class _Job:
                           lang=self.session.lang, done=True)
 
     def _drop_snapshot(self):
-        """Best effort: a file another program holds (Windows) stays behind for _prune_jobs, the job still ends."""
+        """Leave locked files for _prune_jobs."""
         _unlink_quietly(self.src)
         _unlink_quietly(self.src.parent / RUNNING_FILE)
         try:
@@ -4910,6 +4908,11 @@ class _Job:
         except OSError:
             return False
         return True
+
+    def _save_failed(self, error):
+        self._discard_stage()
+        detail = str(error)
+        self._end("failed", save_failed_text(self.label, detail), {"code": "save_failed", "detail": detail})
 
     def _cancelled(self):
         msg, text = {"code": "cancelled"}, f"{self.label}: {CANCELLED}"
@@ -4943,34 +4946,35 @@ class _Job:
             summary = _summary(report, self.p) + f"\nSaved as: {self.dst}"
             done_msg = {"code": "done", **result_msg(report, self.p)}
             original = None
-            stream = self.stage.open("xb")
+            stream = self.stage.open("x+b")
             try:
                 with stream:
-                    original = self.stage.lstat()
+                    original = os.fstat(stream.fileno())
                     pkg.write(self.dst, *new, self.p.plate, overwrite=False, stage=stream)
+                    stream.seek(0)
+                    self._checksum = hashlib.file_digest(stream, "sha256").digest()
             finally:
                 saved = self.stage.lstat()  # Windows may defer updating mtime until close
                 if original and os.path.samestat(original, saved):
                     self._staged = _identity(saved)
         except Exception as e:
             pkg.close()
-            if self.cancelled.is_set():  # cancelled during the write: that is what the user asked for
+            if self.cancelled.is_set():  # cancellation wins over a write error
                 self._cancelled()
                 return
             traceback.print_exc()
-            self._discard_stage()
-            self._end("failed", save_failed_text(self.label, str(e)), {"code": "save_failed", "detail": str(e)})
+            self._save_failed(e)
             return
-        with self.lock:  # cancel() decides under the same lock: exactly one of the two wins
+        with self.lock:  # serialize with cancel()
             cancelled = self.cancelled.is_set()
-            if not cancelled:  # the job's text changes with its state: a poll may finish it as soon as the lock goes
+            if not cancelled:  # a poll may finish it immediately
                 self.result, self.state = (summary, done_msg), "ready"
                 self.text, self.msg = text, {**self._ref(), "code": "saving"}
                 msg = self.msg
         if cancelled:
             self._cancelled()
             return
-        if self.state == "ready":  # finished or cancelled on the UI thread meanwhile: its own post said so
+        if self.state == "ready":  # a poll may have finished it already
             self.session.post(job=self.id, request=self.request, text=text, msg=msg, busy=True, error=False, lang=self.session.lang,
                               relay="finish")
 
@@ -4988,8 +4992,7 @@ class _Job:
             self._cancelled()
 
     def finish(self, open_now: bool):
-        """Publish the saved result once (later calls do nothing) and, if asked, open it."""
-
+        """Publish once on the UI thread."""
         with self.lock:
             if self.state != "ready":
                 return
@@ -5007,17 +5010,24 @@ class _Job:
                     stream.write(self.dst.name)
                 previous = list(folder.iterdir())
                 _publish(self.stage, self.dst)
+                try:
+                    linked = _identity(self.dst.lstat())
+                    if linked[:5] != self._staged[:5] or _digest(self.dst, linked) != self._checksum:
+                        raise OSError("Temporary file changed")
+                except OSError:
+                    _unlink_alias(self.dst, self.stage)
+                    raise
+                self._staged = linked
                 for f in previous:
                     if f != marker and re.fullmatch(r"last-copy\.[0-9a-f]{12}", f.name):
                         _unlink_quietly(f)
         except Exception as e:
             if created:
                 _unlink_quietly(marker)
-            self._discard_stage()
-            self._end("failed", save_failed_text(self.label, str(e)), {"code": "save_failed", "detail": str(e)})
+            self._save_failed(e)
             return
         self.path = self.dst
-        _unlink_quietly(self.stage)
+        self._discard_stage()
         self._drop_snapshot()
         if open_now:
             tail, how = self._launch()
@@ -5028,9 +5038,7 @@ class _Job:
             self.post(self.summary + tail, {**self.done_msg, **how}, done=True, path=str(self.dst))
 
     def _launch(self) -> tuple[str, dict]:
-        """Ask the host to open the saved copy. Returns the English text and the structured outcome.
-        The wording stays neutral: what Orca does with its current project and windows is not known."""
-
+        """Report the request without assuming which window opens the copy."""
         try:
             opened = _open_in_orca(self.dst)
         except Exception as e:
@@ -5049,18 +5057,18 @@ class _Job:
 
 
 def _unlink_quietly(path: Path):
-    """Delete `path` if it is there. A failure (a file another program holds open on Windows) is logged, never raised."""
+    """Log removal failures without interrupting the job."""
     try:
         path.unlink(missing_ok=True)
     except OSError:
         traceback.print_exc()
 
 
-JOBS_KEEP = 10  # job folders kept, the new run's included; only failed or interrupted runs leave one behind
-JOBS_MAX_AGE = 30 * 24 * 3600.0  # s: older job folders are removed whatever their count
-COPIES_OLD_DAYS = 7  # the panel offers to remove arranged copies older than this, and only when the user confirms
-COPY_NAME = re.compile(r".+-arranged-\d{8}-\d{6}-[0-9a-f]{6}\.3mf")  # only files the plugin named are counted or removed
-RUNNING_FILE = "running"  # in a job folder while its run is active, in whichever OrcaSlicer window runs it
+JOBS_KEEP = 10  # including the new run
+JOBS_MAX_AGE = 30 * 24 * 3600.0  # seconds
+COPIES_OLD_DAYS = 7  # age threshold for confirmed moves
+COPY_NAME = re.compile(r".+-arranged-\d{8}-\d{6}-[0-9a-f]{6}\.3mf")
+RUNNING_FILE = "running"  # active in any window
 
 PREFS_FILE = "settings.json"  # in the plugin's storage folder: the panel settings of the last run
 
@@ -5117,14 +5125,12 @@ def missing_requirements() -> list[str]:
     return [r["name"] for r in requirements(wait=False) if r["status"] == "missing"]
 
 
-LOCK_WAIT = 2.0  # s: longest wait for another window's settings lock; then this run's settings are not saved
+LOCK_WAIT = 2.0  # seconds to wait for another window
 
 
 @contextlib.contextmanager
 def _file_lock(path: Path, wait: float | None = None):
-    """Exclusive lock on the sidecar file `path`, across processes (flock; msvcrt on Windows). Opened by path with
-    os.open: OrcaSlicer's audit hook sees the path. Raises TimeoutError after `wait` seconds."""
-
+    """Timed cross-process lock. Open by path for OrcaSlicer's audit hook."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
         if os.name == "nt":
@@ -5153,13 +5159,32 @@ def _file_lock(path: Path, wait: float | None = None):
 
 
 def _identity(st):
-    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink, st.st_mode
+    # A rename changes ctime. A hard link also changes nlink.
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_mode, st.st_nlink, st.st_ctime_ns
+
+
+def _unlink_alias(path, other):
+    if os.path.samestat(path.lstat(), other.lstat()):
+        path.unlink()
+
+
+def _digest(path, identity, *, moving=False):
+    def open_copy(p, flags):
+        return os.open(p, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+
+    if _identity(path.lstat()) == identity:
+        with open(path, "rb", opener=open_copy) as stream:
+            if _identity(os.fstat(stream.fileno())) != identity:
+                return None
+            if moving and fcntl is not None:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            digest = hashlib.file_digest(stream, "sha256").digest()
+        if _identity(path.lstat()) == identity:
+            return digest
 
 
 class _Session:
-    """The plugin's single authoritative job, shared by every entry: the Organizer tab, the
-    dock panel opened by the Script, and any reopened or reloaded page. Each entry only
-    shows the session's state and sends requests to it; none starts work on its own."""
+    """One job shared across the tab, dock panel and page reloads."""
 
     def __init__(self, storage, clock=time.monotonic):
         self.storage, self.clock, self.sinks, self.job = storage, clock, [], None
@@ -5360,13 +5385,25 @@ class _Session:
         self.post(**msg)
 
     def watch_window(self, folder: Path):
-        """A lifetime lock, even while the page is hidden. A crash releases it too."""
+        """Hold the lock even while the page is hidden."""
         if self._window is None:
             folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"window-{uuid.uuid4().hex}.lock"
+            if os.name != "nt":  # publish an already locked file even during cleanup
+                tmp = path.with_suffix(".tmp")
+                self._locks.enter_context(_file_lock(tmp))
+                try:
+                    self._window = tmp.rename(path)
+                    return
+                except OSError:
+                    self._locks.close()
+                    _unlink_quietly(tmp)
             with _file_lock(folder / "copies.lock"):
-                path = folder / f"window-{uuid.uuid4().hex}.lock"
                 self._locks.enter_context(_file_lock(path))
                 self._window = path
+
+    def _other_windows(self, entries):
+        return (f for f in entries if f != self._window and re.fullmatch(r"window-[0-9a-f]{32}\.lock", f.name))
 
     def _saved_copies(self, folder):
         project = _call(orca.host.plater(), "project_path")
@@ -5376,14 +5413,13 @@ class _Session:
         if self._window not in entries:
             raise OSError("Missing window lock")
         busy = False
-        for f in entries:
-            if f != self._window and re.fullmatch(r"window-[0-9a-f]{32}\.lock", f.name):
-                try:
-                    with _file_lock(f, wait=0):
-                        pass
-                    f.unlink()  # previous window closed
-                except TimeoutError:
-                    busy = True  # the host cannot tell us which file another window has open
+        for f in self._other_windows(entries):
+            try:
+                with _file_lock(f, wait=0):
+                    pass
+                f.unlink()  # previous window closed
+            except TimeoutError:
+                busy = True
         keep = {self.job.dst.name} if self.job else set()
         for f in entries:
             if re.fullmatch(r"last-copy\.[0-9a-f]{12}", f.name):
@@ -5441,41 +5477,49 @@ class _Session:
                 if not offer or (token, snapshot) != offer or not snapshot[1]:
                     removed["changed"] = True
                 else:
-                    target = folder / f"removed-{uuid.uuid4().hex}"
-                    target.mkdir(mode=0o700)
-                    for path, identity in snapshot[1].items():
-                        try:
-                            if _identity(path.lstat()) != identity:
-                                removed["changed"] = True
-                                break
-                            moved = target / path.name
-                            path.rename(moved)
-                            removed["recovery"] = str(target)
-                            after = moved.lstat()
-                            if _identity(after)[:4] != identity[:4]:  # a rename changes ctime
-                                removed["changed"] = True
-                                if stat.S_ISREG(after.st_mode):
-                                    _publish(moved, path)  # put back only if the old name is still free
-                                    moved.unlink()
-                                break
-                            removed["count"] += 1
-                            removed["bytes"] += identity[2]
-                        except OSError:
-                            removed["failed"] += 1
-                            if removed.get("changed"):
-                                break
-                    if not removed["count"]:
-                        with contextlib.suppress(OSError):
-                            target.rmdir()
-                            removed.pop("recovery", None)
+                    self._move_copies(folder, snapshot[1], removed)
         except Exception:
             removed["unavailable"] = True
         self.post(removed=removed, copies=self.copies())
 
+    def _move_copies(self, folder, eligible, removed):
+        target = folder / f"removed-{uuid.uuid4().hex}"
+        target.mkdir(mode=0o700)
+        for path, identity in eligible.items():
+            try:
+                before = _digest(path, identity, moving=True)
+                if before is None:
+                    removed["changed"] = True
+                    break
+                moved = target / path.name
+                path.rename(moved)
+                removed["recovery"] = str(target)
+                status = moved.lstat()
+                after = _identity(status)
+                try:  # rename masks ctime changes, including same-size edits with preserved mtime
+                    same = after[:-1] == identity[:-1] and _digest(moved, after, moving=True) == before
+                    same = same and not any(self._other_windows(folder.iterdir()))
+                except OSError:
+                    same = False
+                if not same:
+                    removed["changed"] = True
+                    if stat.S_ISREG(status.st_mode):
+                        _publish(moved, path)  # restore only to a free name
+                        _unlink_alias(moved, path)
+                    break
+                removed["count"] += 1
+                removed["bytes"] += identity[2]
+            except OSError:
+                removed["failed"] += 1
+                if removed.get("changed"):
+                    break
+        if not removed["count"]:
+            with contextlib.suppress(OSError):
+                target.rmdir()
+                removed.pop("recovery", None)
+
     def _prune_jobs(self, jobs: Path):
-        """Remove old job folders (snapshots kept for diagnosis): beyond the newest JOBS_KEEP - 1, or older
-        than JOBS_MAX_AGE. The running job's folder is never touched. A folder that cannot be removed is
-        logged and left; it must not stop the run."""
+        """Prune inactive snapshots by age and count, reserving space for the new run."""
 
         active = self.job.src.parent if self.job is not None and self.job.active else None
         try:

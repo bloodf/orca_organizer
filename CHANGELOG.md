@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Saved copies** moves only the confirmed, unchanged files to a recovery folder. The panel shows its location. Close other Organizer windows before cleanup and review any edits first. Moving copies does not free disk space.
+- **Saved copies** moves only the confirmed, unchanged files to a recovery folder. A change during the move stops the batch. The panel shows the recovery folder. Close other Organizer windows before cleanup and review any edits first. Moving copies does not free disk space.
 - Arrange and Fill check the selected project and plate before export. They keep the previous settings when a run fails to start. A delayed start can still receive a pending Cancel. A cancelled run leaves no published result and reports any temporary file it could not remove.
 - Arrangements now avoid stationary objects crossing over from another plate. Scaled instances use their exact transforms. Fill adds copies of originals that fit, even when another original does not, and distinguishes objects with the same name.
 - The 3MF writer preserves wrapped transforms and handles either XML quote style. It verifies the output before publication. Earlier copies are protected against simultaneous writers.

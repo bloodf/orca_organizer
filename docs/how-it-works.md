@@ -138,14 +138,18 @@ again. **Check status** asks for the current job without repeating the run.
 
 Organizer publishes `<project>-arranged-<date>-<time>-<id>.3mf` in plugin
 storage using a hard link. If the name is taken or the filesystem cannot
-create the link, the save fails without overwriting anything.
+create the link, the save fails without overwriting anything. Organizer verifies the published
+file against the checksum of the ZIP written by the worker.
 
 **Saved copies** shows the number and size of arranged files in the storage
 folder. **Move copies older than 7 days** offers only eligible files, excluding
 the current project and the last successful copy. Check for edits or open
 files before confirming. Another Organizer window sharing this folder blocks
 cleanup. Close it and check again. If the files or selection change, review
-the new offer. A failed directory check disables cleanup.
+the new offer. A failed directory check disables cleanup. Organizer checks the contents
+before and after moving each file. On macOS and Linux it also checks for advisory file
+locks. If an edit arrives during a move, Organizer stops and tries to restore the file
+without overwriting a newer save. Check the recovery folder for files already moved.
 
 OrcaSlicer cannot list every file open in other applications or in windows
 without Organizer. The plugin therefore moves confirmed files to a recovery
