@@ -121,7 +121,7 @@ describe('the page in every language', () => {
     expect(english.flat().some((t) => t === 'Organizer is not answering.')).toBe(true);
     expect(english.flat().some((t) => t === 'Technical details')).toBe(true);
     expect(english.flat().some((t) => t === 'Requirements')).toBe(true);
-    expect(english.flat().some((t) => t.startsWith('Could not copy automatically'))).toBe(true);
+    expect(english.flat().some((t) => t === 'Copy failed. Path selected. Press Ctrl+C (⌘C on Mac).')).toBe(true);
   });
 
   it.each(TRANSLATED)('%s: no state of the page shows an English sentence', async (lang) => {

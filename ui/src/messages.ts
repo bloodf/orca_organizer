@@ -203,7 +203,7 @@ function en(num: Num) {
     savedFailed: (a: { failed: number }) => 'Could not move ' + num(a.failed) + ' ' + one(a.failed, 'copy', 'copies') + '. Close any open copies and try again.',
     savedNothing: 'Nothing was moved.',
     notifications: 'Notifications',
-    copyFail: 'Could not copy automatically. Path selected. Use Ctrl+C or ⌘C on Mac.',
+    copyFail: 'Copy failed. Path selected. Press Ctrl+C (⌘C on Mac).',
     req: 'Requirements',
     reqBlocked: (a: { names: string }) => 'Arrange and Fill are off: ' + a.names + ' could not be loaded. See Requirements below.',
     reqMissing: 'Not found',

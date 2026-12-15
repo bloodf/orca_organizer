@@ -598,7 +598,7 @@ describe('result', () => {
     await panel.flush();
     await panel.flush();
     await panel.flush();
-    expect(panel.text('.oui-toast[data-toast-tone=warn] strong')).toBe('Could not copy automatically. Path selected. Use Ctrl+C or ⌘C on Mac.');
+    expect(panel.text('.oui-toast[data-toast-tone=warn] strong')).toBe('Copy failed. Path selected. Press Ctrl+C (⌘C on Mac).');
     expect(panel.q(`${TOAST}[data-toast-tone=success]`), 'a second copy replaces the first toast').toBeNull();
     expect(panel.text('[data-test="saved-path"]')).toBe('/s/P-arranged.3mf'); // it could not be copied: now it is on screen
     const range = getSelection()!.getRangeAt(0); // and the fallback really selected the path element's text
