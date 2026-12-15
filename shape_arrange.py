@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import errno
 import functools
 import hashlib
 import importlib
@@ -5022,7 +5023,7 @@ class _Job:
         except Exception as e:
             if created:
                 _unlink_quietly(marker)
-            self._save_failed(e, not created and isinstance(e, TimeoutError))
+            self._save_failed(e, isinstance(e, _LockBusy))
             return
         self.path = self.dst
         self._discard_stage()
@@ -5105,8 +5106,7 @@ def _warm_deps(refresh: bool = False):
 
 
 def requirements(wait: bool = True) -> list[dict]:
-    """What Arrange and Fill need, for the page: [{id, name, status: "ok" | "missing" | "unknown", version, detail}].
-    `wait=False` never imports: "unknown" while a worker is still loading or retrying them."""
+    """With wait=False, report unknown while loading without importing anything."""
     found_all = _deps() if wait else None if _checking.is_set() else _DEPS
     rows = []
     for rid, name in REQUIREMENTS:
@@ -5119,16 +5119,20 @@ def requirements(wait: bool = True) -> list[dict]:
 
 
 def missing_requirements() -> list[str]:
-    """Names known to be missing; never imports (a still unknown result lets a run go ahead: Package loads them)."""
+    """Allow a run while Package can still load unknown dependencies."""
     return [r["name"] for r in requirements(wait=False) if r["status"] == "missing"]
 
 
 LOCK_WAIT = 2.0  # seconds to wait for another window
 
 
+class _LockBusy(TimeoutError):
+    pass
+
+
 @contextlib.contextmanager
 def _file_lock(path: Path, wait: float | None = None):
-    """Timed cross-process lock. Open by path for OrcaSlicer's audit hook."""
+    """Open by path for OrcaSlicer's audit hook."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
         if os.name == "nt":
@@ -5144,9 +5148,11 @@ def _file_lock(path: Path, wait: float | None = None):
             try:
                 lock()
                 break
-            except OSError:
+            except OSError as e:
+                if e.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
+                    raise
                 if time.monotonic() >= end:
-                    raise TimeoutError(f"{path.name} is held by another OrcaSlicer window") from None
+                    raise _LockBusy(f"{path.name} is held by another OrcaSlicer window") from None
                 time.sleep(0.02)
         try:
             yield
@@ -5416,7 +5422,7 @@ class _Session:
                 with _file_lock(f, wait=0):
                     pass
                 f.unlink()  # previous window closed
-            except TimeoutError:
+            except _LockBusy:
                 busy = True
         keep = {self.job.dst.name} if self.job else set()
         for f in entries:

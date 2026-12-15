@@ -1,6 +1,7 @@
 """POSIX file races. Run with python tests/test_project_files.py (no slicer or raster libraries)."""
 
 import contextlib
+import errno
 import io
 import os
 import select
@@ -312,6 +313,31 @@ class ProjectFiles(unittest.TestCase):
         self.assertFalse(job.dst.exists())
         self.assertEqual(list(job.src.parent.iterdir()), [job.src])
         self.readable(job.src, self.original)
+
+    def test_filesystem_faults_are_not_reported_as_window_contention(self):
+        real_open = Path.open
+        for number in (errno.ETIMEDOUT, errno.ENOLCK):
+            with self.subTest(error=errno.errorcode[number]):
+                job = self.ready(f"{number:012x}")
+                marker = self.folder / f"last-copy.{job.id}"
+                failure = OSError(number, "filesystem fault")
+
+                def open_file(path, *args, **kwargs):
+                    if path == marker:
+                        raise failure
+                    return real_open(path, *args, **kwargs)
+
+                fault = (patch.object(Path, "open", open_file) if number == errno.ETIMEDOUT
+                         else patch.object(sa.fcntl, "flock", side_effect=failure))
+                with fault, patch.object(sa.time, "sleep", side_effect=AssertionError):
+                    job.finish(False)
+                self.assertEqual((job.state, job.msg["code"]), ("failed", "save_failed"))
+                self.assertFalse(job.msg["saveBusy"])
+                self.assertIn("filesystem fault", job.msg["detail"])
+                self.assertFalse(marker.exists() or job.stage.exists() or job.dst.exists())
+                self.readable(job.src, self.original)
+                with sa._file_lock(self.folder / "copies.lock", wait=0):
+                    pass
 
     def test_worker_tracks_the_file_it_opened(self):
         job = self.job()
