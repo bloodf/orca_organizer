@@ -316,7 +316,7 @@ class ProjectFiles(unittest.TestCase):
 
     def test_filesystem_faults_are_not_reported_as_window_contention(self):
         real_open = Path.open
-        for number in (errno.ETIMEDOUT, errno.ENOLCK):
+        for number in (errno.ETIMEDOUT, errno.ENOLCK, errno.EACCES):
             with self.subTest(error=errno.errorcode[number]):
                 job = self.ready(f"{number:012x}")
                 marker = self.folder / f"last-copy.{job.id}"

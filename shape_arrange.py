@@ -5149,7 +5149,7 @@ def _file_lock(path: Path, wait: float | None = None):
                 lock()
                 break
             except OSError as e:
-                if e.errno not in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
+                if e.errno not in (errno.EAGAIN, errno.EWOULDBLOCK) and not (os.name == "nt" and e.errno == errno.EACCES):
                     raise
                 if time.monotonic() >= end:
                     raise _LockBusy(f"{path.name} is held by another OrcaSlicer window") from None
