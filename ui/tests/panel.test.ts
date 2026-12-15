@@ -101,6 +101,17 @@ describe('loading, language and context', () => {
     expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
   });
 
+  it('keeps the full project and plate description when a long name needs an ellipsis', async () => {
+    panel = await mountPanel();
+    const name = 'Łódź <A&B> ' + 'x'.repeat(256);
+    await panel.deliver(sync({ lang: 'pl_PL', ctx: { ...CTX, name } }));
+    const full = name + ' · wybrana płyta 2 · 3 obiekty w projekcie';
+    expect(panel.q('#context')!.title).toBe(full);
+    expect(panel.text('#context .oui-sr')).toBe(full);
+    expect(panel.text('#context [aria-hidden="true"]')).toBe(name + ' · Płyta 2');
+    expect(panel.text('#context .context-name')).toBe(name);
+  });
+
   it('host language wins, pt_BR and pt-BR both work, unsupported falls back to English (X04)', async () => {
     panel = await mountPanel();
     const ctx = (objects: number, name: string | null) => ({ plate: 2, objects, name, problem: null });
@@ -608,6 +619,7 @@ describe('result', () => {
     panel.q('[data-test="saved-copy"]')!.click();
     await panel.flush();
     const host = panel.q('.oui-toasts')!;
+    expect(host.getAttribute('data-position')).toBe('bottom-left');
     expect(host.getAttribute('aria-label')).toBe('Notifications');
     expect(host.querySelectorAll('.oui-toast').length).toBe(1);
     expect(panel.q('.oui-toast')!.getAttribute('role')).toBe('status');

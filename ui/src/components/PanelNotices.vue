@@ -36,8 +36,7 @@ const { s, state, staleText, ctxProblem, ctxDetail, blockedText, empty, retry, p
 </template>
 
 <style scoped>
-/* "Tentar novamente" / "Erneut versuchen" at the dock zoomed to 200 % (140 px): the label wraps instead of overflowing. */
-#offline :deep(.oui-banner-actions) { min-width: 0; max-width: 100%; }
-#retry, #check-run { white-space: normal; }
-#retry :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+@container oui-page (max-width: 180px) {
+  #retry :deep(.oui-icon) { display: none; }
+}
 </style>

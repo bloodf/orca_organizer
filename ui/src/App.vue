@@ -67,7 +67,7 @@ onBeforeUnmount(stop);
       </div>
     </div>
   </main>
-  <OuiToastHost :close-label="s.close" :label="s.notifications" />
+  <OuiToastHost position="bottom-left" :close-label="s.close" :label="s.notifications" />
 </template>
 
 <style>
@@ -84,6 +84,23 @@ onBeforeUnmount(stop);
 /* One scroll owner per view, the page: the foundation caps Technical details at 180 px and scrolls inside it.
    Opened, the details grow with the page (the text already wraps, so nothing scrolls sideways either). */
 .panel .oui-details-text { max-height: none; overflow: visible; }
+/* Translated states can span lines in a narrow header, job or requirement row. */
+.context > .oui-status, .panel .oui-status[data-variant='badge'] {
+  height: auto; min-height: 22px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere;
+}
+/* Retry, Check and cleanup share a banner row. Both the message and the action can contain long words. */
+.panel .oui-banner-text, .panel .oui-banner-actions { overflow-wrap: anywhere; }
+.panel .oui-banner-actions .p-button { max-width: 100%; white-space: normal; }
+/* The zoomed dock has room for the mark and Close on one row, then full-width text and actions. */
+@container oui-page (max-width: 180px) {
+  .panel .oui-banner { padding-inline: var(--oui-s2); }
+  .panel .oui-banner-text { flex-basis: 100%; }
+  .panel .oui-banner-text::before { display: none; }
+  .panel .oui-banner-actions { margin-inline-start: 0; }
+  .panel .oui-banner-actions .p-button { padding-inline: var(--oui-s1); }
+  .panel .oui-details-summary { overflow-wrap: anywhere; }
+  .panel .oui-details-copy, .panel .oui-req-check { height: auto; min-height: var(--oui-control-sm); max-width: 100%; overflow-wrap: anywhere; }
+}
 /* One column: the notices are as wide as the form and the result under them (360 + 16 + 560), never the whole window. */
 .panel > * { min-width: 0; width: 100%; max-width: 936px; }
 @container oui-page (min-width: 1200px) {

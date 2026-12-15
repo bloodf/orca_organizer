@@ -46,14 +46,10 @@ watch(() => state.saved?.token, (next) => {
 </template>
 
 <style scoped>
-/* The count and size are the point of the header: they wrap under the title rather than being cut (the form's other
-   disclosures cut their meta to one line). */
-#saved :deep(.oui-disclosure-head) { flex-wrap: wrap; }
-#saved :deep(.oui-disclosure-meta) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .saved-section { display: grid; gap: var(--oui-s2); min-width: 0; }
 .saved-body { display: grid; gap: var(--oui-s2); justify-items: start; min-width: 0; }
 .saved-body p, #saved-recovery { overflow-wrap: anywhere; }
 #saved-recovery code { user-select: text; }
 /* A long label (German, Russian at 200 % zoom in the dock) wraps instead of leaving the panel. */
-.saved-remove { white-space: normal; text-align: start; max-width: 100%; }
+.saved-remove { white-space: normal; text-align: start; max-width: 100%; overflow-wrap: anywhere; }
 </style>

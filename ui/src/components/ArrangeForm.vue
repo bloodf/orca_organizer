@@ -189,9 +189,21 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 .actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
 /* A word longer than the button (Russian «Расставить» at 200 % zoom in the dock) is hyphenated by the page's language. */
 .actions :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-/* The meta beside the title, not pushed to the far edge, and cut rather than wrapped (200 % zoom in the dock). */
-.more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep the full Advanced and saved-copy summaries beside the title when they fit. */
+.more :deep(.oui-disclosure-head) { flex-wrap: wrap; row-gap: 0; }
+.more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow-wrap: anywhere; }
 .more :deep(.oui-disclosure-title) { flex: 0 1 auto; hyphens: auto; }
+/* Chrome otherwise drops the closed disclosure's help from aria-describedby when a second reason is present. */
+#help:not([open])::details-content { display: none; }
+/* Use the panel's available width, which excludes the dock scrollbar. */
+#adv :deep(.oui-hint-bubble) { max-width: min(300px, 100cqi); overflow-wrap: anywhere; }
+@container oui-page (max-width: 180px) {
+  .more :deep(.oui-disclosure-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .more :deep(.oui-disclosure-meta) { grid-column: 1 / -1; }
+  .more :deep(.oui-disclosure-body) { padding-inline-start: 0; }
+  .actions > .p-button { padding-inline: var(--oui-s1); }
+  .actions :deep(.oui-icon) { display: none; }
+}
 .more + .more { margin-top: calc(-1 * var(--oui-s2)); }
 .more-body { display: grid; gap: var(--oui-s3); }
 .rotation { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -207,6 +219,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 .reqs :deep(:is(.oui-req, .oui-reqs-foot)) { padding-inline: 0; }
 .req { display: grid; gap: calc(var(--oui-s1) / 2); min-width: 0; padding-bottom: var(--oui-s2); }
 .req :deep(.oui-req) { padding-bottom: 0; }
+.req :deep(.oui-req-side) { max-width: 100%; }
 .fix { padding-block: var(--oui-s2); }
 /* Read as a caution, not as fine print: the warning mark, and the text at full strength. */
 .foot { display: flex; align-items: flex-start; gap: var(--oui-s1); font-size: var(--oui-text-sm); }
