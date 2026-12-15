@@ -47,6 +47,7 @@ export interface JobMsg {
   cause?: Cause;
   detail?: string;
   remaining?: string;
+  saveBusy?: boolean;
   placed?: number;
   added?: number;
   by_object?: Record<string, number>;

@@ -120,6 +120,7 @@ export function zhCN(num: Num): Strings {
       ],
       unexpected: ['发生了意外错误。', '请重试。如果问题仍然出现，下方的详情有助于诊断。'],
     },
+    saveBusy: '另一个窗口正在使用副本文件夹。请等它完成后重新排列或铺满打印盘。',
     saveFailed: (a) => a.ref + '：无法保存摆放后的副本。\n未打开任何文件；之前的副本保持不变。',
     res: {
       placed: (a) => '已摆放 ' + num(a.placed) + ' 个对象。',

@@ -156,6 +156,7 @@ function en(num: Num) {
       ],
       unexpected: ['Something unexpected went wrong.', 'Try again. If it keeps happening, the details below help to diagnose it.'] as Cause,
     } as Record<string, Cause | ((a: never) => Cause)>,
+    saveBusy: 'Another window is using the copies folder. Run Arrange or Fill again when it finishes.',
     saveFailed: (a: { ref: string }) => a.ref + ': could not save the arranged copy.\nNothing was opened; earlier copies are unchanged.',
     res: {
       placed: (a: { placed: number }) => 'Placed ' + num(a.placed) + ' ' + one(a.placed, 'object', 'objects') + '.',
@@ -350,6 +351,7 @@ function ptBR(num: Num): Strings {
       ],
       unexpected: ['Algo inesperado deu errado.', 'Tente novamente. Se continuar, o detalhe técnico abaixo ajuda a diagnosticar.'],
     },
+    saveBusy: 'Outra janela está usando a pasta de cópias. Quando ela terminar, use Arrumar ou Preencher de novo.',
     saveFailed: (a) => a.ref + ': não foi possível salvar a cópia arrumada.\nNada foi aberto; as cópias anteriores continuam intactas.',
     res: {
       placed: (a) => num(a.placed) + ' ' + one(a.placed, 'objeto posicionado', 'objetos posicionados') + '.',

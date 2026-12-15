@@ -48,6 +48,16 @@ describe('translations at their edges', () => {
     expect(saveNoDetail.some((l) => l.kind === 'detail')).toBe(false);
   });
 
+  it.each(LANGS)('shows retry instructions outside the technical details on a busy save in %s', (lang) => {
+    const failure: JobMsg = { code: 'save_failed', plate: 1, action: 'fill', detail: 'copies.lock' };
+    const view = (msg: JobMsg) => describeMsg(lang, (m) => jobRef(lang, m), msg)!.lines;
+    expect(view(failure).some(l => l.kind === 'next')).toBe(false);
+    const busy = view({ ...failure, saveBusy: true });
+    const next = busy.find(l => l.kind === 'next');
+    expect(next?.text).toBeTruthy();
+    expect(busy[busy.length - 1]).toMatchObject({ kind: 'detail', text: 'copies.lock' });
+    if (lang !== 'en') expect(next!.text).not.toContain('Another window');
+  });
   it('writes Spanish and German numbers the way the system region does', () => {
     const languages = vi.spyOn(navigator, 'languages', 'get');
     languages.mockReturnValue(['de-CH', 'en-US']);

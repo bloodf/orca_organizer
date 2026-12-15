@@ -145,6 +145,7 @@ export function de(num: Num, plural: Plural): Strings {
       ],
       unexpected: ['Etwas Unerwartetes ist schiefgegangen.', 'Versuchen Sie es erneut. Tritt der Fehler weiter auf, helfen die Details unten bei der Diagnose.'],
     },
+    saveBusy: 'Ein anderes Fenster verwendet den Ordner für Kopien. Wiederhole das Anordnen oder Füllen, sobald der Ordner frei ist.',
     saveFailed: (a) => a.ref + ': Die angeordnete Kopie konnte nicht gespeichert werden.\nEs wurde nichts geöffnet; frühere Kopien sind unverändert.',
     res: {
       placed: (a) => num(a.placed) + ' ' + plural(a.placed, 'Objekt', 'Objekte') + ' platziert.',

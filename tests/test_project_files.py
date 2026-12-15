@@ -294,6 +294,25 @@ class ProjectFiles(unittest.TestCase):
         self.readable(last, self.original)
         self.assertEqual((self.folder / f"last-copy.{retry.id}").read_text(), retry.dst.name)
 
+    def test_busy_finish_does_not_wait_on_the_ui_thread(self):
+        job = self.ready()
+        job.src.with_name(sa.RUNNING_FILE).touch()
+        lock = self.folder / "copies.lock"
+        lock.touch()
+        launch = self.enterContext(patch.object(sa, "_open_in_orca"))
+        with holding(lock), patch.object(sa.time, "sleep", side_effect=AssertionError) as sleep:
+            self.session.on_message({"action": "finish", "job": job.id})
+            sleep.assert_not_called()
+        launch.assert_not_called()
+        self.assertEqual((job.state, job.msg["code"]), ("failed", "save_failed"))
+        self.assertIn("copies.lock", job.msg["detail"])
+        self.assertIn("Run Arrange again", job.msg["detail"])
+        self.assertTrue(job.msg["saveBusy"])
+        self.assertFalse(self.posts[-1]["busy"])
+        self.assertFalse(job.dst.exists())
+        self.assertEqual(list(job.src.parent.iterdir()), [job.src])
+        self.readable(job.src, self.original)
+
     def test_worker_tracks_the_file_it_opened(self):
         job = self.job()
         real_open = Path.open
@@ -308,6 +327,7 @@ class ProjectFiles(unittest.TestCase):
             self.work(job)
         job.finish(False)
         self.assertEqual(job.state, "failed")
+        self.assertIn(str(job.stage), job.msg["detail"])
         self.assertFalse(job.dst.exists())
         self.readable(job.stage, self.original)
         self.readable(job.src, self.original)

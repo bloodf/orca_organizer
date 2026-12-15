@@ -100,7 +100,8 @@ export function describe(lang: Lang, ref: (m: JobMsg) => string, m: JobMsg): Des
     case 'save_failed': {
       const [first, ...rest] = t.saveFailed({ ref: r }).split('\n');
       const detail: StatusLine[] = m.detail ? [{ key: 'detail', kind: 'detail', text: m.detail }] : [];
-      return { lines: [...split('main', 'main', first), ...split('info', 'info', rest.join('\n')), ...detail], progress: null };
+      const retry = m.saveBusy ? split('next', 'next', t.saveBusy) : [];
+      return { lines: [...split('main', 'main', first), ...split('info', 'info', rest.join('\n')), ...retry, ...detail], progress: null };
     }
     case 'start_failed': {
       const why = explain(lang, m.cause, m.detail);

@@ -155,6 +155,7 @@ export function pl(num: Num, _plural: Plural): Strings {
       ],
       unexpected: ['Wystąpił nieoczekiwany błąd.', 'Spróbuj ponownie. Jeśli to się powtarza, szczegóły poniżej pomogą ustalić przyczynę.'],
     },
+    saveBusy: 'Inne okno korzysta z folderu kopii. Gdy skończy, ponów rozmieszczanie lub wypełnianie płyty.',
     saveFailed: (a) => a.ref + ': nie udało się zapisać rozmieszczonej kopii.\nNiczego nie otwarto; wcześniejsze kopie się nie zmieniły.',
     res: {
       placed: (a) => 'Rozmieszczono ' + obiekty(a.placed) + '.',

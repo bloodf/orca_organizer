@@ -139,6 +139,7 @@ export function es(num: Num, plural: Plural): Strings {
       ],
       unexpected: ['Algo inesperado salió mal.', 'Inténtalo de nuevo. Si sigue ocurriendo, los detalles de abajo ayudan a diagnosticarlo.'],
     },
+    saveBusy: 'Otra ventana está usando la carpeta de copias. Cuando termine, vuelve a organizar o rellenar la placa.',
     saveFailed: (a) => a.ref + ': no se pudo guardar la copia organizada.\nNo se abrió nada; las copias anteriores no cambiaron.',
     res: {
       placed: (a) => num(a.placed) + ' ' + plural(a.placed, 'objeto colocado', 'objetos colocados') + '.',
