@@ -191,7 +191,7 @@ export function de(num: Num, plural: Plural): Strings {
     savedFailed: (a) => 'Verschieben fehlgeschlagen für ' + num(a.failed) + ' ' + plural(a.failed, 'Kopie', 'Kopien') + '. Schließen Sie geöffnete Kopien und versuchen Sie es erneut.',
     savedNothing: 'Es wurde nichts verschoben.',
     notifications: 'Benachrichtigungen',
-    copyFail: 'Automatisches Kopieren nicht möglich. Der Pfad ist markiert: Drücken Sie Strg+C (⌘C auf dem Mac).',
+    copyFail: 'Pfad nicht kopiert. Er ist markiert. Drücken Sie Strg+C (⌘C auf dem Mac).',
     req: 'Voraussetzungen',
     reqBlocked: (a: { names: string }) => 'Anordnen und Füllen sind aus: ' + a.names + ' konnte nicht geladen werden. Siehe Voraussetzungen unten.',
     reqMissing: 'Nicht gefunden',

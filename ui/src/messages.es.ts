@@ -185,7 +185,7 @@ export function es(num: Num, plural: Plural): Strings {
     savedFailed: (a) => 'No se pudo mover ' + num(a.failed) + ' ' + plural(a.failed, 'copia', 'copias') + '. Cierra las copias abiertas y vuelve a intentarlo.',
     savedNothing: 'No se movió nada.',
     notifications: 'Notificaciones',
-    copyFail: 'No se pudo copiar automáticamente. La ruta está seleccionada: usa Ctrl+C (⌘C en Mac).',
+    copyFail: 'La ruta no se copió. Está marcada. Pulsa Ctrl+C. En Mac, ⌘C.',
     req: 'Requisitos',
     reqBlocked: (a: { names: string }) => 'Organizar y Llenar están desactivados: no se pudo cargar ' + a.names + '. Consulta Requisitos más abajo.',
     reqMissing: 'No encontrado',

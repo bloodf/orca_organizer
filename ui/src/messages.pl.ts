@@ -202,7 +202,7 @@ export function pl(num: Num, _plural: Plural): Strings {
     savedFailed: (a) => 'Nie udało się przenieść ' + num(a.failed) + ' ' + p(a.failed, 'kopii', 'kopii', 'kopii') + '. Zamknij otwarte kopie i spróbuj ponownie.',
     savedNothing: 'Nic nie przeniesiono.',
     notifications: 'Powiadomienia',
-    copyFail: 'Nie udało się skopiować automatycznie. Ścieżka jest zaznaczona: naciśnij Ctrl+C (⌘C na Macu).',
+    copyFail: 'Błąd kopiowania. Ścieżka zaznaczona. Użyj Ctrl+C. Na Macu ⌘C.',
     req: 'Wymagania',
     reqBlocked: (a: { names: string }) => 'Rozmieść i Wypełnij są wyłączone: nie udało się wczytać ' + a.names + '. Zobacz Wymagania poniżej.',
     reqMissing: 'Nie znaleziono',

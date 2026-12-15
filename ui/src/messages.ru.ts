@@ -205,7 +205,7 @@ export function ru(num: Num, _plural: Plural): Strings {
     savedFailed: (a) => 'Не удалось переместить ' + num(a.failed) + ' ' + p(a.failed, 'копию', 'копии', 'копий') + '. Закройте открытые копии и повторите попытку.',
     savedNothing: 'Ничего не перемещено.',
     notifications: 'Уведомления',
-    copyFail: 'Не удалось скопировать автоматически. Путь выделен: нажмите Ctrl+C (⌘C на Mac).',
+    copyFail: 'Путь не скопирован, но выделен. Нажмите Ctrl+C (⌘C на Mac).',
     req: 'Требования',
     reqBlocked: (a: { names: string }) => '«Расставить» и «Заполнить» отключены: не удалось загрузить ' + a.names + '. См. «Требования» ниже.',
     reqMissing: 'Не найдено',

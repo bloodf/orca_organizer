@@ -67,7 +67,7 @@ onBeforeUnmount(stop);
       </div>
     </div>
   </main>
-  <OuiToastHost position="bottom-left" :close-label="s.close" :label="s.notifications" />
+  <OuiToastHost class="arrange-notices" position="bottom-left" :close-label="s.close" :label="s.notifications" />
 </template>
 
 <style>
@@ -125,5 +125,11 @@ onBeforeUnmount(stop);
   .pane-form { padding: var(--oui-s4); border-radius: var(--oui-radius-lg); background: var(--oui-surface); box-shadow: inset 0 0 0 1px var(--oui-border), var(--oui-shadow-panel); }
   .grid .result .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oui-s2); }
   .grid .result .row > .p-button { white-space: nowrap; }
+}
+/* In the narrow dock the published toast uses flex. Give the path its own line.
+   The grid version already places the text below the icon and close button. */
+@media (max-width: 220px) {
+  .arrange-notices .oui-toast { flex-wrap: wrap; justify-content: space-between; gap: 2px; padding: 4px 4px 4px 6px; }
+  .arrange-notices .oui-toast-text { flex-basis: 100%; order: 1; }
 }
 </style>
