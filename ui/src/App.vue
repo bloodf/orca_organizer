@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, watch, watchEffect } from 'vue';
-import { usePrimeVue, type PrimeVueLocaleOptions } from 'primevue/config';
-import { primeVueOptions } from '@orca-plugins/ui-foundation/src';
-import { OuiEmpty, OuiPanel, OuiToastHost } from '@orca-plugins/ui-foundation/src/components';
+import { OuiEmpty, OuiPanel, OuiToastHost, setOuiLocale } from '@orca-plugins/ui-foundation/src/components';
 import { file } from '@orca-plugins/ui-foundation/src/icons';
 import { organizerKey } from './useOrganizer';
 import type { Organizer } from './store';
@@ -22,17 +20,11 @@ const { s, lang, state, start, stop } = props.organizer;
 const view = computed(() => (state.busy ? 'running' : state.resultVisible && !state.formOpen ? 'result' : 'form'));
 const idle = computed(() => !state.busy && !state.resultVisible);
 
-const prime = usePrimeVue();
-const englishLocale = { ...prime.config.locale } as PrimeVueLocaleOptions;
 watchEffect(() => {
   document.documentElement.lang = lang.value;
   document.title = s.value.title;
-  const locale = primeVueOptions(lang.value).locale;
-  prime.config.locale = {
-    ...englishLocale,
-    ...locale,
-    aria: { ...englishLocale.aria, ...locale?.aria },
-  } as PrimeVueLocaleOptions;
+  // The primitives' and shared components' own texts (dialog close) switch with the page, at once.
+  setOuiLocale(lang.value);
 });
 
 // Focus requests come from the store (it knows what had focus before the controls changed).
@@ -90,14 +82,14 @@ onBeforeUnmount(stop);
 }
 /* Retry, Check and cleanup share a banner row. Both the message and the action can contain long words. */
 .panel .oui-banner-text, .panel .oui-banner-actions { overflow-wrap: anywhere; }
-.panel .oui-banner-actions .p-button { max-width: 100%; white-space: normal; }
+.panel .oui-banner-actions .oui-btn { max-width: 100%; white-space: normal; }
 /* The zoomed dock has room for the mark and Close on one row, then full-width text and actions. */
 @container oui-page (max-width: 180px) {
   .panel .oui-banner { padding-inline: var(--oui-s2); }
   .panel .oui-banner-text { flex-basis: 100%; }
   .panel .oui-banner-text::before { display: none; }
   .panel .oui-banner-actions { margin-inline-start: 0; }
-  .panel .oui-banner-actions .p-button { padding-inline: var(--oui-s1); }
+  .panel .oui-banner-actions .oui-btn { padding-inline: var(--oui-s1); }
   .panel .oui-details-summary { overflow-wrap: anywhere; }
   .panel .oui-details-copy, .panel .oui-req-check { height: auto; min-height: var(--oui-control-sm); max-width: 100%; overflow-wrap: anywhere; }
 }
@@ -124,7 +116,7 @@ onBeforeUnmount(stop);
   .grid { grid-template-columns: minmax(280px, 360px) minmax(0, 560px); gap: var(--oui-s4); }
   .pane-form { padding: var(--oui-s4); border-radius: var(--oui-radius-lg); background: var(--oui-surface); box-shadow: inset 0 0 0 1px var(--oui-border), var(--oui-shadow-panel); }
   .grid .result .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oui-s2); }
-  .grid .result .row > .p-button { white-space: nowrap; }
+  .grid .result .row > .oui-btn { white-space: nowrap; }
 }
 /* In the narrow dock the published toast uses flex. Give the path its own line.
    The grid version already places the text below the icon and close button. */

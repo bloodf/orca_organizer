@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { OuiAppBar, OuiIcon, OuiStatus } from '@orca-plugins/ui-foundation/src/components';
 import { arrange } from '@orca-plugins/ui-foundation/src/icons';
 import { useOrganizer } from '../useOrganizer';
@@ -52,7 +52,6 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
   .context-where { display: none; }
 }
 /* Icon only: the name is its aria-label and tooltip. */
-#again .p-button-label { display: none; }
 #again { padding-inline: 0; }
 /* The bar spans the page including its two 12 px gutters. Match the form's 621 px content breakpoint. */
 @container oui-appbar (min-width: 645px) {

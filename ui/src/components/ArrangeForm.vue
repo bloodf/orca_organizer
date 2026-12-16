@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
-import InputNumber from 'primevue/inputnumber';
-import Message from 'primevue/message';
-import RadioButton from 'primevue/radiobutton';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
+import InputNumber from '@orca-plugins/ui-foundation/src/ui/InputNumber.vue';
+import Message from '@orca-plugins/ui-foundation/src/ui/Message.vue';
+import RadioButton from '@orca-plugins/ui-foundation/src/ui/RadioButton.vue';
 import { computed } from 'vue';
 import { OuiDetails, OuiDisclosure, OuiHint, OuiIcon, OuiRequirement, OuiRequirementList } from '@orca-plugins/ui-foundation/src/components';
 import { arrange, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
@@ -14,7 +14,7 @@ import SavedCopies from './SavedCopies.vue';
 const { s, lang, state, goLabel, fillLabel, blockedBy, blockedText, ctxProblem, run, recheck, setSpacing, rejectPaste, setRotation, setCopies } = useOrganizer();
 
 const locale = computed(() => localeOf(lang.value));
-// PrimeVue takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
+// InputNumber takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
 // A point is always a decimal in a spacing, so a typed '.' becomes the locale's sign and a pasted "2.5" is read as 2.5.
 // A lone separator is a decimal in every language: "1,5" pasted in English is 1.5, not 15.
 const decimal = computed(() => new Intl.NumberFormat(locale.value).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.');
@@ -42,7 +42,7 @@ function onSpacingPaste(event: ClipboardEvent) {
   event.stopPropagation();
   const text = (event.clipboardData?.getData('text') ?? '').trim().replace(/\s*mm$/i, '');
   const value = parseSpacing(text);
-  // PrimeVue reads the DOM input on blur, which may happen before Vue updates the model.
+  // InputNumber reads the DOM input on blur, which may happen before Vue updates the model.
   if (event.target instanceof HTMLInputElement) {
     event.target.value = Number.isFinite(value) ? value.toLocaleString(locale.value) + ' mm' : '';
   }
@@ -55,7 +55,7 @@ const rotations = computed<{ value: Rotation; label: string }[]>(() => [
   { value: 'right', label: s.value.optRight },
   { value: 'keep', label: s.value.optKeep },
 ]);
-// PrimeVue puts the id on the real input; aria-describedby has to be added there.
+// InputNumber puts the id on the real input; aria-describedby has to be added there.
 const spacingPt = computed(() => ({
   pcInputText: { root: { 'aria-describedby': state.validation ? 'spacing-error spacing-help' : 'spacing-help' } },
 }));
@@ -186,9 +186,9 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 /* The two things the page is for: larger than an ordinary control. */
 /* A label that does not fit (200 % zoom in the dock) wraps between words: the name of an action is never cut. */
 /* 14 px sits between the foundation's text-md (13) and text-lg (15); 15 px cuts "Preencher a placa" at 200 % zoom in the dock. */
-.actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
+.actions > .oui-btn { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
 /* A word longer than the button (Russian «Расставить» at 200 % zoom in the dock) is hyphenated by the page's language. */
-.actions :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.actions :deep(.oui-btn-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 /* Keep the full Advanced and saved-copy summaries beside the title when they fit. */
 .more :deep(.oui-disclosure-head) { flex-wrap: wrap; row-gap: 0; }
 .more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow-wrap: anywhere; }
@@ -201,7 +201,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
   .more :deep(.oui-disclosure-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .more :deep(.oui-disclosure-meta) { grid-column: 1 / -1; }
   .more :deep(.oui-disclosure-body) { padding-inline-start: 0; }
-  .actions > .p-button { padding-inline: var(--oui-s1); }
+  .actions > .oui-btn { padding-inline: var(--oui-s1); }
   .actions :deep(.oui-icon) { display: none; }
 }
 .more + .more { margin-top: calc(-1 * var(--oui-s2)); }

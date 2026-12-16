@@ -85,7 +85,7 @@ try {
     const text = [...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && el.getClientRects().length);
     const low = [];
     for (const el of text) { const cs = getComputedStyle(el); const fg = rgb(cs.color); const bg = background(el); const r = ratio(over(fg, bg), bg); const size = parseFloat(cs.fontSize); const large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700); if (r < (large ? 3 : 4.5)) low.push({ el: el.id || el.className || el.tagName, ratio: +r.toFixed(2), text: el.textContent.trim().slice(0, 30) }); }
-    const offenders = [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return el.getClientRects().length && (r.right > doc.clientWidth + 0.5 || r.left < -0.5) && !el.closest('.p-select-overlay'); }).slice(0, 6).map((el) => (el.id || el.className || el.tagName) + ':' + Math.round(el.getBoundingClientRect().right));
+    const offenders = [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return el.getClientRects().length && (r.right > doc.clientWidth + 0.5 || r.left < -0.5) && !el.closest('[data-oui-overlay="select"]'); }).slice(0, 6).map((el) => (el.id || el.className || el.tagName) + ':' + Math.round(el.getBoundingClientRect().right));
     const go = document.querySelector('#go'); const gcs = go && getComputedStyle(go);
     const sizes = [...new Set(text.map((el) => getComputedStyle(el).fontSize))].sort();
     const tooSmall = text.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12).map((el) => el.id || el.className);
@@ -105,11 +105,11 @@ try {
           return (s(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (s(cs.overflowX) && el.scrollWidth > el.clientWidth + 1); };
         const pageScrolls = doc.scrollHeight > doc.clientHeight + 1 || doc.scrollWidth > doc.clientWidth + 1;
         const key = (el) => el.id || (typeof el.className === 'string' && el.className.split(' ')[0]) || el.tagName;
-        return [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && !el.closest('.p-overlay, .p-select-overlay, .p-popover, .oui-hint-bubble, [role=menu], [role=listbox], [role=dialog]') && scrolls(el))
+        return [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && !el.closest('[data-oui-overlay]:not([data-oui-overlay="dialog"]), .oui-hint-bubble, [role=menu], [role=listbox], [role=dialog]') && scrolls(el))
           .map((el) => { const up = []; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (scrolls(e)) up.push(key(e)); if (pageScrolls) up.push('page'); return key(el) + (up.length ? ' in ' + up.join(' < ') : ' (inner scroll)'); })
           .filter(Boolean);
       })(),
-      clipped: [...document.querySelectorAll('.p-button')].filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.textContent.trim()),
+      clipped: [...document.querySelectorAll('.oui-btn')].filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.textContent.trim()),
       // text cut with an ellipsis or by its box, titled or not. Long names and paths are cut on purpose (they carry their full
       // text as a title) and English cuts them too; the summary fails only what a translation cuts and English shows whole.
       // A titled element also counts as cut in English when English cuts a box around it (cutTitled: its ancestors).
@@ -249,7 +249,7 @@ try {
     await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     stops.push(await active());
-    await delay(350); // outline-color is transitioned by PrimeVue: measure when settled
+    await delay(350); // outline-color is transitioned by the foundation: measure when settled
     rings.push(await evaluate('(() => { const e = document.activeElement; const cs = getComputedStyle(e); const t = e.id === "spacing" ? e : e; return { id: e.id, outline: cs.outlineStyle + " " + cs.outlineWidth + " " + cs.outlineColor, outlineOffset: cs.outlineOffset, border: cs.borderTopColor, boxShadow: cs.boxShadow }; })()'));
   }
   interaction.tabOrder = stops; interaction.focusRings = rings;
@@ -395,7 +395,7 @@ try {
   await call('DOM.enable'); await call('CSS.enable');
   const { root: domRoot } = await call('DOM.getDocument');
   interaction.chineseFonts = {};
-  for (const sel of ['#context', '.oui-saved-meta', '[data-test="saved-open"] .p-button-label', '#status .oui-banner-text strong', '#result .checks li']) {
+  for (const sel of ['#context', '.oui-saved-meta', '[data-test="saved-open"] .oui-btn-label', '#status .oui-banner-text strong', '#result .checks li']) {
     const { nodeId } = await call('DOM.querySelector', { nodeId: domRoot.nodeId, selector: sel });
     const { fonts } = await call('CSS.getPlatformFontsForNode', { nodeId });
     interaction.chineseFonts[sel] = fonts.map((f) => `${f.familyName} (${f.glyphCount})`);

@@ -38,7 +38,7 @@ function copyState() {
 
 function dialogState() {
   const dialog = document.querySelector('[role=dialog][data-dlg]');
-  const content = dialog.querySelector('.p-dialog-content');
+  const content = dialog.querySelector('.oui-dialog-content');
   const visible = selector => {
     const el = dialog.querySelector(selector);
     const r = el.getBoundingClientRect();
@@ -48,7 +48,7 @@ function dialogState() {
   };
   return {
     safeFocus: document.activeElement.matches('[data-dlg=cancel]'),
-    title: visible('.p-dialog-title'), keep: visible('[data-dlg=cancel]'), move: visible('[data-dlg=confirm]'),
+    title: visible('.oui-dialog-title'), keep: visible('[data-dlg=cancel]'), move: visible('[data-dlg=confirm]'),
     warning: content.scrollTop === 0 && content.clientHeight >= parseFloat(getComputedStyle(content).lineHeight) &&
       (content.scrollHeight <= content.clientHeight || getComputedStyle(content).overflowY === 'auto'),
     requested: window.posts.some(m => m.action === 'remove_copies'),

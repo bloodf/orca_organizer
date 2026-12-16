@@ -40,8 +40,8 @@ const sha = createHash('sha256').update(html).digest('hex');
 // JSON string syntax is valid Python string syntax: quotes, backslashes and control characters come out escaped.
 const lines = html.toString('utf8').split(/(?<=\n)/).map((l) => `    ${JSON.stringify(l)}`).join('\n');
 const block = `${BEGIN}
-# Third-party notices for the code and font bundled in PANEL_HTML (Vue, PrimeVue, PrimeUIX, Lucide icons,
-# Manrope font). They ship inside this file because the page does.
+# Third-party notices for the code and font bundled in PANEL_HTML (Vue, Reka UI, Tailwind CSS, clsx,
+# tailwind-merge, Lucide icons, Manrope font). They ship inside this file because the page does.
 ${notices.join('\n')}
 PANEL_HTML_SHA256 = "${sha}"
 PANEL_HTML = (

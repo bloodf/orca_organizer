@@ -209,7 +209,7 @@ describe('spacing validation', () => {
     expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2.5, rotation: 'auto' }]);
   });
 
-  // Key by key, as a keyboard does: PrimeVue reads keypress, not input.
+  // Key by key, as a keyboard does: InputNumber reads keypress, not input.
   async function keys(text: string) {
     const input = panel.q<HTMLInputElement>('#spacing')!;
     input.focus();
@@ -220,7 +220,7 @@ describe('spacing validation', () => {
       const event = new KeyboardEvent('keypress', { key, bubbles: true, cancelable: true });
       if (input.dispatchEvent(event)) input.setRangeText(key, input.selectionStart!, input.selectionEnd!, 'end');
     }
-    input.dispatchEvent(new Event('blur')); // PrimeVue commits the value on blur
+    input.dispatchEvent(new Event('blur')); // InputNumber commits the value on blur
     await panel.flush();
   }
   async function paste(text: string, blur = false) {
@@ -446,7 +446,7 @@ describe('result', () => {
     expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('pending'); // asked, not known to be open: never "ok"
     expect(panel.text('[data-test="saved-open"]')).toBe('Open again');
-    expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(true); // asked: Open is no longer the step to do
+    expect(panel.q('[data-test="saved-open"]')!.classList.contains('oui-btn-secondary')).toBe(true); // asked: Open is no longer the step to do
     expect(panel.q('#result .oui-saved-status #open-status')).not.toBeNull(); // the card's own status line, with its state mark
     panel.q('[data-test="saved-open"]')!.click();
     expect(panel.takeRequests()).toEqual([{ action: 'open', job: 'j1' }]);
@@ -475,7 +475,7 @@ describe('result', () => {
     const result = (open: string) => panel.deliver({ job: 'j1', busy: false, path: '/s/P-arranged.3mf', text: 'x', msg: { ...doneMsg, open, detail: 'boom' } as never });
     await result('later');
     expect(panel.text('[data-test="saved-open"]')).toBe('Open in OrcaSlicer');
-    expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(false);
+    expect(panel.q('[data-test="saved-open"]')!.classList.contains('oui-btn-secondary')).toBe(false);
     expect(panel.text('#open-status')).toBe('Finished while the panel was closed. The copy is not open yet.');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();
     await result('dirty');
@@ -1196,11 +1196,11 @@ describe('polling, offline and retry (B-27)', () => {
 });
 
 describe('structure and accessibility', () => {
-  it('uses PrimeVue controls and labelled, described fields', async () => {
+  it('uses the foundation controls and labelled, described fields', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
-    expect(document.querySelectorAll('.p-button').length).toBeGreaterThanOrEqual(2);
-    expect(panel.q('.p-inputnumber')).not.toBeNull();
+    expect(document.querySelectorAll('.oui-btn').length).toBeGreaterThanOrEqual(2);
+    expect(panel.q('.oui-inputnumber')).not.toBeNull();
     expect(panel.q('details#adv > summary')).not.toBeNull();
     expect(panel.q('#spacing')!.getAttribute('aria-describedby')).toBe('spacing-help');
     expect(document.querySelector('label[for=spacing]')!.textContent).toBe('Spacing between parts');
@@ -1229,7 +1229,7 @@ describe('structure and accessibility', () => {
     expect(new Set(ids).size, `duplicate ids: ${ids}`).toBe(ids.length);
   });
 
-  it('opens Advanced and changes the rotation with PrimeVue radio buttons', async () => {
+  it('opens Advanced and changes the rotation with the foundation radio buttons', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
     panel.q<HTMLElement>('#adv > summary')!.click();
@@ -1278,7 +1278,7 @@ describe('structure and accessibility', () => {
     expect(panel.q('#copies-help')!.closest('.oui-hint-bubble[role=tooltip]')).not.toBeNull();
     expect(panel.q<HTMLInputElement>('#copies')!.value).toBe('');
     expect(panel.q('#copies')!.getAttribute('placeholder')).toBe('Until full'); // empty has a meaning: the field says it
-    expect(panel.q('#copies')!.closest('.p-inputnumber')!.querySelector('.p-inputnumber-button-group, .p-inputnumber-button')).not.toBeNull();
+    expect(panel.q('#copies')!.closest('.oui-inputnumber')!.querySelector('.oui-inputnumber-buttons > .oui-inputnumber-button')).not.toBeNull();
     panel.take();
     panel.q('#fill')!.click();
     await panel.flush();
@@ -1414,7 +1414,8 @@ describe('saved copies (ORG-014)', () => {
     panel.q('#saved-remove')!.click();
     await panel.flush();
     await panel.deliver(sync({ ctx: CTX, copies: { ...COPIES, token: 'second' } }));
-    panel.q<HTMLElement>('[data-dlg=confirm]')?.click();
+    expect(panel.q('[data-dlg=confirm]')).toBeNull(); // the dialog closed with its offer
+    panel.organizer.removeCopies('first'); // a confirmation that still carries the replaced token
     await panel.flush();
     expect(panel.takeRequests()).toEqual([]);
     expect(panel.text(TOAST)).toContain('Review');
@@ -1424,6 +1425,20 @@ describe('saved copies (ORG-014)', () => {
     expect(panel.text('#saved-unavailable')).toMatch(/Could not check saved copies/);
   });
 
+  it('asks in a modal dialog that starts on Keep, and Escape keeps the copies', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, copies: COPIES }));
+    panel.take();
+    panel.q('#saved-remove')!.click();
+    await panel.flush();
+    expect(panel.q('[role=dialog]')!.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(panel.q('[data-dlg=cancel]')); // never on the destructive action
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await panel.flush();
+    expect(panel.q('[role=dialog]')).toBeNull();
+    expect(panel.takeRequests()).toEqual([]);
+  });
+
   it('updates the dialog close label in every language, including a switch back to English', async () => {
     panel = await mountPanel({ language: 'pt-BR' });
     await panel.deliver(sync({ ctx: CTX, copies: COPIES }));
@@ -1431,7 +1446,7 @@ describe('saved copies (ORG-014)', () => {
     await panel.flush();
     for (const [lang, close] of Object.entries({ pt_BR: 'Fechar', de: 'Schließen', es: 'Cerrar', zh_CN: '关闭', pl: 'Zamknij', ru: 'Закрыть', en_US: 'Close' })) {
       await panel.deliver(sync({ lang, ctx: CTX, copies: COPIES }));
-      expect(panel.q('[role=dialog] .p-dialog-header button')?.getAttribute('aria-label'), lang).toBe(close);
+      expect(panel.q('[role=dialog] .oui-dialog-header button')?.getAttribute('aria-label'), lang).toBe(close);
     }
   });
 

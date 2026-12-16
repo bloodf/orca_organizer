@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { OuiIcon, OuiJob, OuiStatus } from '@orca-plugins/ui-foundation/src/components';
 import { x } from '@orca-plugins/ui-foundation/src/icons';
 import { useOrganizer } from '../useOrganizer';
@@ -24,11 +24,11 @@ const { s, state, percent, jobView, countText, cancel } = useOrganizer();
 <style scoped>
 /* A Fill count must be readable. The shared card already truncates arbitrary project and part names. */
 .count-detail :deep(.oui-job-detail) { white-space: normal; overflow-wrap: anywhere; }
-.job :deep(.p-button) { white-space: normal; overflow-wrap: anywhere; }
+.job :deep(.oui-btn) { white-space: normal; overflow-wrap: anywhere; }
 .job :deep(.oui-job-status) { max-width: 100%; }
 .job :deep(.oui-job-progress) { flex-wrap: wrap; }
 /* 200 % zoom in the dock (140 px): the word is the action, the mark goes, so a long one such as "Abbrechen" is never cut. */
-@media (max-width: 240px) { .job :deep(.p-button > .oui-icon) { display: none; } }
+@media (max-width: 240px) { .job :deep(.oui-btn > .oui-icon) { display: none; } }
 /* The card is the Result panel around it (App.vue): the right column keeps its shape from "nothing yet" to the result. */
 .job { min-width: 0; overflow: hidden; }
 </style>

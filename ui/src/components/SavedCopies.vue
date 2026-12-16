@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { ref, watch } from 'vue';
 import { OuiConfirm, OuiDisclosure } from '@orca-plugins/ui-foundation/src/components';
 import { useOrganizer } from '../useOrganizer';
@@ -58,10 +58,10 @@ watch(() => state.saved?.token, (next) => {
 /* Keep the recovery question and both actions in view. Only the warning needs to scroll.
    Below this size the Foundation can still scroll the whole dialog. */
 @media (min-width: 140px) and (max-width: 240px) and (min-height: 210px) and (max-height: 320px) {
-  .p-dialog.saved-confirm[data-dlg] { max-width: 100%; max-height: 100%; }
-  .orca-ui .p-dialog.saved-confirm[data-dlg] .p-dialog-header { padding: 2px var(--oui-s1); }
-  .orca-ui .p-dialog.saved-confirm[data-dlg] .p-dialog-title { line-height: 1.2; }
-  .orca-ui .p-dialog.saved-confirm[data-dlg] .p-dialog-content { flex: 1 1 auto; min-height: 2.8em; overflow-y: auto; padding-block: 0; }
-  .orca-ui .p-dialog.saved-confirm[data-dlg] .p-dialog-footer { padding: var(--oui-s1) var(--oui-s4); row-gap: var(--oui-s1); }
+  .oui-dialog.saved-confirm[data-dlg] { max-width: 100%; max-height: 100%; }
+  .orca-ui .oui-dialog.saved-confirm[data-dlg] .oui-dialog-header { padding: 2px var(--oui-s1); }
+  .orca-ui .oui-dialog.saved-confirm[data-dlg] .oui-dialog-title { line-height: 1.2; }
+  .orca-ui .oui-dialog.saved-confirm[data-dlg] .oui-dialog-content { flex: 1 1 auto; min-height: 2.8em; overflow-y: auto; padding-block: 0; }
+  .orca-ui .oui-dialog.saved-confirm[data-dlg] .oui-dialog-footer { padding: var(--oui-s1) var(--oui-s4); row-gap: var(--oui-s1); }
 }
 </style>

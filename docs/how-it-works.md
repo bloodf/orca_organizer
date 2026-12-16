@@ -227,7 +227,7 @@ negative coordinates. Invalid bed or clearance values stop the run.
 - Seven languages exist (en, pt-BR, es, de, zh-CN, pl, ru), and the wording of the last six was not reviewed by a
   native speaker beyond the author. The panel's own colors (buttons, errors)
   were chosen for contrast on the light and dark backgrounds it detects; the
-  colors Orca really passes were not measured. The panel is a Vue 3 + PrimeVue app
+  colors Orca really passes were not measured. The panel is a Vue 3 + Tailwind CSS app
   (`ui/`); it was exercised in headless Chrome with a mock host bridge, never in
   OrcaSlicer's WebView. Its layout uses CSS container queries and `color-mix()`
   and an embedded Manrope font; how the macOS, Windows and Linux WebViews draw
