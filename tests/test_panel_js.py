@@ -156,12 +156,14 @@ def test_expanded_details_grow_with_the_page():
 
 def test_shipped_file_carries_the_bundled_licence_notices():
     # The release uploads this very file; the page in it bundles Manrope (SIL OFL 1.1) and Lucide icons (ISC),
-    # whose notices must travel with every copy, and Vue, Reka UI, Tailwind CSS, clsx and tailwind-merge.
+    # whose notices must travel with every copy, and Vue, Reka UI, Tailwind CSS, clsx, tailwind-merge, Floating UI,
+    # VueUse, TanStack Virtual, aria-hidden and ohash.
     shipped = Path(sa.__file__).read_text(encoding="utf-8")
     block = shipped[shipped.index("# >>> PANEL_HTML"):shipped.index("# <<< PANEL_HTML")]
     assert "SIL Open Font License, Version 1.1" in block and "Copyright 2018 The Manrope Project Authors" in block
     assert "Copyright (c) 2026 Lucide Icons and Contributors" in block and "ISC License" in block
-    names = ("Clsx", "Lucide", "Manrope", "RekaUI", "TailwindCSS", "TailwindMerge", "Vue")
+    names = ("AriaHidden", "Clsx", "FloatingUI", "Lucide", "Manrope", "Ohash", "RekaUI", "TailwindCSS", "TailwindMerge",
+             "TanStackVirtual", "Vue", "VueUse")
     licenses = UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "licenses"
     assert tuple(sorted(p.stem for p in licenses.glob("*.txt"))) == names, "the foundation's notices changed"
     assert tuple(re.findall(r"^# ---- (\S+) ", block, re.M)) == names

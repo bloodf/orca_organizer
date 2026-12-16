@@ -41,7 +41,8 @@ const sha = createHash('sha256').update(html).digest('hex');
 const lines = html.toString('utf8').split(/(?<=\n)/).map((l) => `    ${JSON.stringify(l)}`).join('\n');
 const block = `${BEGIN}
 # Third-party notices for the code and font bundled in PANEL_HTML (Vue, Reka UI, Tailwind CSS, clsx,
-# tailwind-merge, Lucide icons, Manrope font). They ship inside this file because the page does.
+# tailwind-merge, Floating UI, VueUse, TanStack Virtual, aria-hidden, ohash, Lucide icons, Manrope font).
+# They ship inside this file because the page does.
 ${notices.join('\n')}
 PANEL_HTML_SHA256 = "${sha}"
 PANEL_HTML = (
