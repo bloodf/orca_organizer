@@ -5,14 +5,14 @@
   "type": "module",
   "description": "Vue 3 + Tailwind CSS panel of the Organizer plugin. Built into one offline HTML file and embedded in ../shape_arrange.py.",
   "scripts": {
-    "typecheck": "node scripts/typecheck.mjs",
+    "typecheck": "node node_modules/@orca-plugins/ui-foundation/scripts/vue-tsc.mjs --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "build": "node scripts/typecheck.mjs && vite build && node scripts/embed.mjs",
+    "build": "node node_modules/@orca-plugins/ui-foundation/scripts/vue-tsc.mjs --noEmit && vite build && node scripts/embed.mjs",
     "check:embedded": "vite build && node scripts/embed.mjs --check"
   },
   "dependencies": {
-    "@orca-plugins/ui-foundation": "file:../../packages/orca-plugins-ui-foundation-6.0.0.tgz",
+    "@orca-plugins/ui-foundation": "file:../../../packages/orca-plugins-ui-foundation-6.0.0.tgz",
     "clsx": "2.1.1",
     "reka-ui": "2.12.0",
     "tailwind-merge": "3.7.3",

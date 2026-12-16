@@ -13,9 +13,8 @@ at run time, nothing is downloaded, and the page needs no `unsafe-eval` (templat
 | `src/store.ts` | all reactive state, polling, focus requests; the plugin owns the job, the page only shows it |
 | `src/messages.ts`, `src/messages.<lang>.ts`, `src/status.ts` | strings in en, pt-BR, es, de, zh-CN, pl and ru (language detection, number and plural rules), structured `msg` to text lines |
 | `src/protocol.ts`, `src/hostTheme.ts` | message types and the host bridge; light/dark detection |
-| `@orca-plugins/ui-foundation` | shared UI foundation of [bloodf/orca-ui-foundation](https://github.com/bloodf/orca-ui-foundation); this canary takes it from the local tarball `../../packages/orca-plugins-ui-foundation-6.0.0.tgz`, relative to `ui/` |
+| `@orca-plugins/ui-foundation` | shared UI foundation of [bloodf/orca-ui-foundation](https://github.com/bloodf/orca-ui-foundation); this canary takes it from the local tarball `../../../packages/orca-plugins-ui-foundation-6.0.0.tgz`, relative to `ui/` |
 | `tests/` | vitest + jsdom component tests (`panel`, `messages`, `languages`, `english-parity`, `theme`) |
-| `scripts/typecheck.mjs` | `vue-tsc`, ignoring only the foundation's own two unused parameters |
 | `scripts/embed.mjs` | embeds `dist/index.html` into `shape_arrange.py` (`--check` for CI) |
 | `scripts/verify-browser.mjs` | production page under CSP in headless Chrome with a MOCK host bridge, screenshots |
 
