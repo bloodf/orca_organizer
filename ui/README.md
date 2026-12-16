@@ -13,7 +13,7 @@ at run time, nothing is downloaded, and the page needs no `unsafe-eval` (templat
 | `src/store.ts` | all reactive state, polling, focus requests; the plugin owns the job, the page only shows it |
 | `src/messages.ts`, `src/messages.<lang>.ts`, `src/status.ts` | strings in en, pt-BR, es, de, zh-CN, pl and ru (language detection, number and plural rules), structured `msg` to text lines |
 | `src/protocol.ts`, `src/hostTheme.ts` | message types and the host bridge; light/dark detection |
-| `@orca-plugins/ui-foundation` | shared UI foundation of [bloodf/orca-ui-foundation](https://github.com/bloodf/orca-ui-foundation); this canary takes it from the local tarball `../../../packages/orca-plugins-ui-foundation-6.0.0.tgz`, relative to `ui/` |
+| `@orca-plugins/ui-foundation` | shared UI foundation of [bloodf/orca-ui-foundation](https://github.com/bloodf/orca-ui-foundation), pinned to tag `v6.0.0` in `package.json` |
 | `tests/` | vitest + jsdom component tests (`panel`, `messages`, `languages`, `english-parity`, `theme`) |
 | `scripts/embed.mjs` | embeds `dist/index.html` into `shape_arrange.py` (`--check` for CI) |
 | `scripts/verify-browser.mjs` | production page under CSP in headless Chrome with a MOCK host bridge, screenshots |
@@ -44,6 +44,6 @@ embedded page so that releases need only Python.
 
 ## Third-party code in the embedded page
 
-Vue 3 (MIT), Reka UI (MIT), Tailwind CSS (MIT), clsx (MIT), tailwind-merge (MIT), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
+Vue 3 (MIT), Reka UI (MIT), Tailwind CSS (MIT), clsx (MIT), tailwind-merge (MIT), Floating UI (MIT), VueUse (MIT), TanStack Virtual (MIT), aria-hidden (MIT), ohash (MIT), Lucide icons (ISC), Manrope font (OFL-1.1). Licenses: `node_modules/@orca-plugins/ui-foundation/licenses/`; `scripts/embed.mjs` copies them as comments into the `PANEL_HTML` block of
 `../shape_arrange.py`, so they ship with the plugin file (`check:embedded` fails if they are stale). Dev tools
 (Vite, vitest, jsdom, TypeScript) are not shipped.

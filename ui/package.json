@@ -12,7 +12,7 @@
     "check:embedded": "vite build && node scripts/embed.mjs --check"
   },
   "dependencies": {
-    "@orca-plugins/ui-foundation": "file:../../../packages/orca-plugins-ui-foundation-6.0.0.tgz",
+    "@orca-plugins/ui-foundation": "github:bloodf/orca-ui-foundation#v6.0.0",
     "clsx": "2.1.1",
     "reka-ui": "2.12.0",
     "tailwind-merge": "3.7.3",
