@@ -53,7 +53,11 @@ try {
   // The mock host bridge: what Orca injects. Posts are recorded, messages are delivered by the driver.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.__posts = []; window.__violations = [];
-    window.orca = { postMessage: (m) => window.__posts.push(m), onMessage: (f) => { window.__deliver = f; } };
+    window.__bindings = 0;
+    window.__bind = () => { window.orca = {
+      postMessage: (m) => window.__posts.push(m), onMessage: (f) => { window.__bindings++; window.__deliver = f; }
+    }; };
+    if (location.hash !== '#late') window.__bind();
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(e.violatedDirective + ' ' + e.blockedURI));` });
 
   async function open({ theme, width, height = 360, scale = 1, language = 'en-US', reducedMotion = false }) {
@@ -81,7 +85,7 @@ try {
     const text = [...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && el.getClientRects().length);
     const low = [];
     for (const el of text) { const cs = getComputedStyle(el); const fg = rgb(cs.color); const bg = background(el); const r = ratio(over(fg, bg), bg); const size = parseFloat(cs.fontSize); const large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700); if (r < (large ? 3 : 4.5)) low.push({ el: el.id || el.className || el.tagName, ratio: +r.toFixed(2), text: el.textContent.trim().slice(0, 30) }); }
-    const offenders = [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return el.getClientRects().length && (r.right > doc.clientWidth + 0.5 || r.left < -0.5) && !el.closest('.p-select-overlay'); }).slice(0, 6).map((el) => (el.id || el.className || el.tagName) + ':' + Math.round(el.getBoundingClientRect().right));
+    const offenders = [...document.querySelectorAll('body *')].filter((el) => { const r = el.getBoundingClientRect(); return el.getClientRects().length && (r.right > doc.clientWidth + 0.5 || r.left < -0.5) && !el.closest('[data-oui-overlay="select"]'); }).slice(0, 6).map((el) => (el.id || el.className || el.tagName) + ':' + Math.round(el.getBoundingClientRect().right));
     const go = document.querySelector('#go'); const gcs = go && getComputedStyle(go);
     const sizes = [...new Set(text.map((el) => getComputedStyle(el).fontSize))].sort();
     const tooSmall = text.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 12).map((el) => el.id || el.className);
@@ -101,11 +105,11 @@ try {
           return (s(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (s(cs.overflowX) && el.scrollWidth > el.clientWidth + 1); };
         const pageScrolls = doc.scrollHeight > doc.clientHeight + 1 || doc.scrollWidth > doc.clientWidth + 1;
         const key = (el) => el.id || (typeof el.className === 'string' && el.className.split(' ')[0]) || el.tagName;
-        return [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && !el.closest('.p-overlay, .p-select-overlay, .p-popover, .oui-hint-bubble, [role=menu], [role=listbox], [role=dialog]') && scrolls(el))
+        return [...document.querySelectorAll('body *')].filter((el) => el.getClientRects().length && !el.closest('[data-oui-overlay]:not([data-oui-overlay="dialog"]), .oui-hint-bubble, [role=menu], [role=listbox], [role=dialog]') && scrolls(el))
           .map((el) => { const up = []; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (scrolls(e)) up.push(key(e)); if (pageScrolls) up.push('page'); return key(el) + (up.length ? ' in ' + up.join(' < ') : ' (inner scroll)'); })
           .filter(Boolean);
       })(),
-      clipped: [...document.querySelectorAll('.p-button')].filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.textContent.trim()),
+      clipped: [...document.querySelectorAll('.oui-btn')].filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map((el) => el.id || el.textContent.trim()),
       // text cut with an ellipsis or by its box, titled or not. Long names and paths are cut on purpose (they carry their full
       // text as a title) and English cuts them too; the summary fails only what a translation cuts and English shows whole.
       // A titled element also counts as cut in English when English cuts a box around it (cutTitled: its ancestors).
@@ -122,7 +126,7 @@ try {
   const longName = 'Benchy-with-a-really-long-project-file-name-to-check-wrapping';
   const longPath = '/example/user/Library/Application Support/OrcaSlicer/plugins/storage/' + longName + '-arranged-20261111-195500-1f3ffe.3mf';
   const ctx = (extra = {}) => ({ plate: 2, objects: 7, name: longName, problem: null, ...extra });
-  const base = (lang) => ({ sync: true, lang, job: null, busy: false, stale: '', stale_ref: null, context: 'x' });
+  const base = (lang) => ({ sync: true, selection: 'mock', lang, job: null, busy: false, stale: '', stale_ref: null, context: 'x' });
   const ref = { stem: longName, plate: 2 };
   const done = { ...ref, action: 'fill', code: 'done', placed: 7, added: 12, by_object: { 'Benchy-hull': 8, 'Cube': 4 }, limit: false, max: 300, tower: true, clearance: 12.5, keep: false, unplaced: ['Part A', 'Part B'], open: 'asked' };
   const S = {
@@ -158,11 +162,13 @@ try {
     },
     // Saved copies opened (ORG-014), and the confirmation before removing old ones: long labels in a 280 px dock.
     saved: async (l) => {
-      await deliver({ ...base(l), ctx: ctx(), copies: { count: 1234, bytes: 6_543_210_000, old: 987, old_bytes: 4_321_000_000, days: 7 } });
+      await deliver({ ...base(l), ctx: ctx(), copies: { count: 1234, bytes: 6_543_210_000, old: 987, old_bytes: 4_321_000_000, days: 7, token: 'offer' } });
       await evaluate('document.querySelector("#saved summary").click()');
       await delay(150);
     },
     savedConfirm: async (l) => { await S.saved(l); await evaluate('document.querySelector("#saved-remove").click()'); await delay(300); },
+    residual: async (l) => deliver({ ...base(l), ctx: ctx(), job: 'stopped', text: 'c', msg: { ...ref, code: 'cancelled', remaining: longPath + '.tmp' } }),
+    recovery: async (l) => deliver({ ...base(l), ctx: ctx(), removed: { count: 2, bytes: 1234567, failed: 0, recovery: '/example/plugins/storage/removed-0123456789abcdef' } }),
     // Copy on a result: the clipboard answer (or its refusal, without a permission) is a toast in the shared host, bottom-left.
     toast: async (l) => { await S.done(l); await evaluate('document.querySelector("[data-test=saved-copy]").click()'); await delay(150); },
   };
@@ -171,7 +177,7 @@ try {
   const LANGS = [['en', 'en_US'], ['pt-BR', 'pt_BR'], ['es', 'es'], ['de', 'de'], ['zh-CN', 'zh_CN'], ['pl', 'pl_PL'], ['ru', 'ru_RU']]; // [page language, what Orca's app_info()["language"] says]
   const WIDTHS = [['dock280', { width: 280, scale: 1 }], ['narrow420', { width: 420, height: 800, scale: 1 }], ['tab1280', { width: 1280, height: 720, scale: 1 }], ['tab1900', { width: 1900, height: 1000, scale: 1 }], ['zoom200-dock', { width: 140, height: 360, scale: 2 }], ['zoom200-tab', { width: 640, height: 360, scale: 2 }]];
   const MATRIX_STATES = ['idle', 'running', 'done', 'error'];
-  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast', 'reqDetail', 'saved', 'savedConfirm'];
+  const EXTRA_STATES = ['loading', 'empty', 'unreadable', 'stale', 'validation', 'runningFill', 'errorUnknown', 'offline', 'toast', 'reqDetail', 'saved', 'savedConfirm', 'residual', 'recovery'];
   const results = [];
   const reducedMotionWait = 500;
   const shot = async (name) => {
@@ -191,12 +197,15 @@ try {
     await open({ theme, language: langTag === 'en' ? 'en-US' : langTag, ...w }); // `loading` has no host language yet: the browser's shows
     await S[state](state === 'loading' ? undefined : hostLang);
     await delay(reducedMotionWait); // let enter transitions (Message) settle before measuring
-    const expected = { offline: '#offline', reqDetail: '.req details[open] .oui-details-text', error: '#status-error', errorUnknown: '#status-error', validation: '#spacing-error', stale: '#stale',
+    const expected = { residual: '#retry-cleanup', recovery: '#saved-recovery', offline: '#offline', reqDetail: '.req details[open] .oui-details-text', error: '#status-error', errorUnknown: '#status-error', validation: '#spacing-error', stale: '#stale',
       unreadable: '.context-problem', toast: '.oui-toast .oui-toast-close', saved: '#saved[open] #saved-remove', savedConfirm: '[data-dlg="confirm"]', running: '#cancel', runningFill: '#cancel', done: '#result', loading: '#context .oui-status[data-state=connecting] ~ [role=progressbar]', empty: '#empty' };
     if (expected[state]) assert(await evaluate(`!!document.querySelector(${JSON.stringify(expected[state])})`), `${state}: ${expected[state]} is not on screen`);
     const m = await evaluate(MEASURE);
     assert.equal(m.lang, langTag, `${state}: the page is in ${m.lang}, not ${langTag}`);
     const name = `organizer-${state}-${theme}-${langTag}-${wName}`;
+    if (state === 'running' || state === 'runningFill' || state === 'stale') {
+      assert.equal(await evaluate('document.querySelectorAll("#status.oui-sr :is(button, a, input, [tabindex])").length'), 0);
+    }
     await shot(name);
     results.push({ name, state, theme, lang: langTag, width: wName, ...m });
     // The declared dock is 280 x 360: both actions, and a running job with its Cancel, are on screen without scrolling.
@@ -219,6 +228,19 @@ try {
 
   // ---- interaction (real browser focus semantics)
   const interaction = {};
+  // Exercise actual bootstrap with no host bridge, then a late injection and a manual retry.
+  await call('Page.navigate', { url: url + '?startup#late' });
+  for (let i = 0; i < 200; i++) {
+    if (await evaluate('location.hash === "#late" && !!document.querySelector("#retry")').catch(() => false)) break;
+    await delay(25);
+  }
+  assert(await evaluate('!!document.querySelector("#offline") && document.querySelector("#go").disabled && !window.__deliver'));
+  await evaluate('window.__bind(); document.querySelector("#retry").click()');
+  assert.deepEqual(await posts(), [{ action: 'hello' }]);
+  await S.idle('en_US');
+  assert.equal(await evaluate('document.querySelector("#go").disabled'), false);
+  assert.equal(await evaluate('window.__bindings'), 1);
+  interaction.lateBridge = true;
   await open({ theme: 'light', width: 280, language: 'en-US' });
   await S.idle('en_US');
   const stops = []; const rings = [];
@@ -227,7 +249,7 @@ try {
     await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     stops.push(await active());
-    await delay(350); // outline-color is transitioned by PrimeVue: measure when settled
+    await delay(350); // outline-color is transitioned by the foundation: measure when settled
     rings.push(await evaluate('(() => { const e = document.activeElement; const cs = getComputedStyle(e); const t = e.id === "spacing" ? e : e; return { id: e.id, outline: cs.outlineStyle + " " + cs.outlineWidth + " " + cs.outlineColor, outlineOffset: cs.outlineOffset, border: cs.borderTopColor, boxShadow: cs.boxShadow }; })()'));
   }
   interaction.tabOrder = stops; interaction.focusRings = rings;
@@ -251,8 +273,12 @@ try {
   const click = async (sel) => { const { x, y } = await center(sel); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await delay(80); };
   await click('#go');
   interaction.postsAfterClick = await posts();
-  assert.equal(interaction.postsAfterClick.at(-1).action, 'arrange');
-  await deliver({ job: 'j9', start: true, busy: true, text: 'r', msg: { ...ref, action: 'arrange', code: 'reading' } });
+  const launched = interaction.postsAfterClick.find((m) => m.action === 'arrange');
+  assert.equal(launched.action, 'arrange');
+  assert.equal(launched.plate, 2);
+  assert.equal(launched.selection, 'mock');
+  assert(launched.request);
+  await deliver({ job: 'j9', request: launched.request, start: true, busy: true, text: 'r', msg: { ...ref, action: 'arrange', code: 'reading' } });
   await delay(120);
   interaction.focusWhileRunning = await active();
   assert.equal(interaction.focusWhileRunning, 'cancel', 'focus moves to Cancel when the run starts');
@@ -298,6 +324,31 @@ try {
   assert.equal(await evaluate('!!document.querySelector("#stale")'), true, 'a banner comes back when its condition changes');
   interaction.bannerDismissal = true;
 
+  await open({ theme: 'light', width: 280, language: 'en-US' });
+  await S.idle('en_US');
+  const paste = async (value) => evaluate(`(() => {
+    const field = document.querySelector('#spacing'), data = new DataTransfer();
+    data.setData('text/plain', ${JSON.stringify(value)});
+    field.focus(); field.select();
+    field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+    field.blur();
+  })()`);
+  await posts();
+  await paste('1.5 x 3');
+  await click('#fill');
+  assert(await evaluate('!!document.querySelector("#spacing-error")'));
+  assert(!(await posts()).some((m) => m.action === 'fill'));
+  await paste('2.50 mm');
+  await click('#fill');
+  const fill = (await posts()).find((m) => m.action === 'fill');
+  assert.equal(fill.spacing, 2.5);
+  assert.equal(fill.plate, 2);
+  await click('#cancel');
+  await deliver({ ...base('en_US'), job: 'mine', busy: true, text: 'r', request: fill.request });
+  assert.deepEqual((await posts()).filter((m) => m.action !== 'poll'), [{ action: 'cancel', job: 'mine' }]);
+  await deliver({ start: true, job: 'mine', busy: true, text: 'r', request: fill.request });
+  assert(!(await posts()).some((m) => m.action === 'cancel'));
+  interaction.pasteAndCancel = true;
   // keyboard: Advanced, the rotation radio group
   await open({ theme: 'light', width: 280, language: 'en-US' });
   await S.idle('en_US');
@@ -319,7 +370,7 @@ try {
   await click('#help > summary'); await delay(200);
   assert.equal(await evaluate('document.querySelector("#help").open'), false, 'How it works closes again');
   await evaluate('document.querySelector("#rotation-auto").focus()');
-  for (let i = 0; i < 2; i++) { // Any angle, 90° steps only, Do not rotate
+  for (let i = 0; i < 2; i++) { // Any angle, align to axes, Do not rotate
     for (const type of ['keyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
     await delay(250);
   }
@@ -344,7 +395,7 @@ try {
   await call('DOM.enable'); await call('CSS.enable');
   const { root: domRoot } = await call('DOM.getDocument');
   interaction.chineseFonts = {};
-  for (const sel of ['#context', '.oui-saved-meta', '[data-test="saved-open"] .p-button-label', '#status .oui-banner-text strong', '#result .checks li']) {
+  for (const sel of ['#context', '.oui-saved-meta', '[data-test="saved-open"] .oui-btn-label', '#status .oui-banner-text strong', '#result .checks li']) {
     const { nodeId } = await call('DOM.querySelector', { nodeId: domRoot.nodeId, selector: sel });
     const { fonts } = await call('CSS.getPlatformFontsForNode', { nodeId });
     interaction.chineseFonts[sel] = fonts.map((f) => `${f.familyName} (${f.glyphCount})`);

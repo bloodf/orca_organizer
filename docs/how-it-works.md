@@ -26,22 +26,29 @@ the main window is called **Organizer**.
    beside a prime tower. Originals take priority over added copies; a tie keeps
    the earlier layout. This is still a bounded heuristic, not a guarantee of
    the mathematically fullest possible layout.
-4. Rewrites only the object transforms in the copy, saves it as a new file
-   and opens it in OrcaSlicer. Your original project file is never modified,
-   and earlier arranged copies are never overwritten.
+4. Rewrites the moved items' transforms and registers any new instances in
+   the copy. Organizer reparses the model XML and checks the object IDs and
+   transforms before saving a new file. It asks OrcaSlicer to open that file.
+   The source and earlier arranged copies stay unchanged.
 
-It works with any model. Collisions are checked on all three axes:
+Organizer checks top-down footprints and preserves height.
 
 - **X/Y:** each footprint is the whole 3D model projected straight down, so
   an overhang at any height reserves its space. Nothing is placed under
   another part's overhang.
+  A part belongs to the first plate its bounds touch. A stationary part
+  extending onto the selected plate still blocks its footprint there. This
+  includes parts on locked plates and parts marked as non-printing.
 - **Z:** parts keep their height and stay on the bed. They only move in X/Y
   and turn around the vertical axis.
-- **Prime tower:** on multi-color plates (two or more filaments, or color
-  painting) with the prime tower enabled, the tower's area is kept free,
-  brim included, at its position and rotation on that plate. Its depth is
-  only known after slicing, so the plugin reserves an estimate: at least as
-  deep as it is wide. Check the tower in Orca after slicing.
+- **Prime tower.** On multi-colour plates with the tower enabled and a
+  saved position, Organizer reserves the rotated footprint with its brim.
+  The estimated depth is at least the tower's width. List entries belong
+  to their original plate even if earlier entries are blank. A single
+  global coordinate applies to every plate. If either list or coordinate
+  is present, both axes must be valid for this plate. Projects with neither
+  coordinate have no tower reservation. Check the tower after slicing.
+
 - **Print by object:** when the plate prints one object at a time, the
   print head drops between finished parts. Parts are then kept at least
   the printer's extruder clearance radius apart in X/Y, even if the spacing
@@ -76,56 +83,79 @@ settings and other plates are kept.
    0.25 mm grid, which lets tight shapes interlock.
    A plate locked in OrcaSlicer (Lock current plate) is not arranged or
    filled, the same as OrcaSlicer's own Arrange: unlock it first.
-   **Fill plate N** does the same, then keeps adding copies of
-   the plate's objects, one object at a time in turn, until nothing more
-   fits. The turns also apply when copies of one object are tiled in a
-   repeating pattern. Smaller objects keep filling the gaps once bigger ones
-   stop fitting. It adds at most 300 copies per run, and the panel lists how
-   many copies of each object were added. To add a set number, for example
-   12 for an order, enter it in *Most copies to add when filling* under
-   **Advanced**; empty fills the plate. A fill that stops at the limit
-   before the plate is full is centred on the plate, like an arrangement.
-4. Allow the launch prompt the first time; this is how the plugin opens the
-   arranged copy. The panel shows how many parts were placed, lists any
-   that did not fit (moved into a row above the plate) and says whether
-   OrcaSlicer was asked to open the copy. **Open in OrcaSlicer** loads it;
-   **Copy path** gives you where it was saved. The path itself is shown only
-   when the copy could not be opened or copied.
+   **Fill plate N** first places the originals, then takes turns adding
+   copies of originals that fit. An object that did not fit is listed in
+   the result and gets no copies. Numbers distinguish duplicate names.
+   The turns also apply to repeating patterns. Smaller objects keep
+   filling gaps once larger ones stop fitting. The panel lists how many
+   copies it added for each object. Set *Most copies to add when filling*
+   under **Advanced** to limit additional copies. For 12 parts including
+   one original, enter 11. Leave it empty to add as many copies as fit,
+   up to 300. A fill that reaches the limit early is centred on the plate.
+4. Allow the launch prompt the first time you want to open an arranged
+   copy. Check the result for the number placed and the list of parts
+   parked above the plate. **Open in OrcaSlicer** asks Orca to open the
+   saved file. **Copy path** copies its full location. The panel shows
+   the path if opening fails or copying is unavailable or fails.
 
-The spacing is the gap kept between parts' top-down outlines. It is never
-undercut; because positions sit on a 0.5 mm grid, the real gap is typically
-about 1 mm larger, up to about 2 mm along slanted edges. Under
-**Advanced**, *90° steps only* turns parts only by quarter turns, so parts that
-are square to the bed stay square to it (each part may also keep its current
-angle), and *Do not rotate* turns rotation off: parts only
-move. Both fit fewer parts than *Any angle*.
+Spacing is the minimum gap used when placing a part. The 0.5 mm grid
+typically adds about 1 mm, sometimes 2 mm along slanted edges. Paste a
+non-negative value with up to three decimal places and an optional `mm`.
+A single point or comma means a decimal separator. For grouped values,
+use the separators of the panel language, such as `1,234.5` in English.
 
-The panel remembers the spacing, rotation and copy limit of the last run you
-started, also after OrcaSlicer restarts (`settings.json` in the plugin's
-storage folder).
+Under **Advanced**, *Keep angle or align to bed axes* tries the original
+angle and 0°, 90°, 180° and 270° relative to the bed. A part at 30° may
+end up at 90°, a change of 60°. *Do not rotate* keeps the original angle.
+*Any angle* tries more orientations and may fit more parts.
 
-Each run is saved as `<project>-arranged-<date>-<time>-<id>.3mf` in the
-plugin's storage folder, so earlier results stay. The plugin never deletes
-one by itself. **Saved copies** under the controls shows how many there are
-and their size, and **Remove copies older than 7 days** removes those after
-a confirmation, never the copy open in OrcaSlicer or the last run's. A run that fails
-keeps its project snapshot in `jobs/<id>/` of that folder for diagnosis; the
-plugin keeps the 10 newest of those and removes any older than 30 days when
-the next run starts.
+The tab and dock share one job. Both send the project selection and plate
+shown on the button. If either changed before export, review the refreshed
+selection and click again. The host supplies a path, plate and object count.
+It cannot distinguish two unsaved projects with the same visible state.
+Organizer remembers spacing, rotation and the Fill limit in `settings.json`
+after export succeeds and the worker starts. A failed start keeps the
+previous settings.
 
-**Cancel** stops a run at the next checkpoint; nothing is written or
-opened. Only one run works at a time, whichever entry you use: the
-Organizer tab and the Script's panel share one run, so a second click
-shows the running one instead of starting another. If you switch tabs,
-close the panel or reload the page during a run, the run continues; come
-back to see its progress. A run that finished while nobody was watching is
-saved when you return, and **Open in OrcaSlicer** asks Orca to load it. The tab marks a
-result that belongs to another project or plate than the one selected now.
+**Cancel** takes effect at the next checkpoint. The worker writes to
+`jobs/<id>/arranged.tmp` in the plugin's storage folder. A cancelled job
+never opens or publishes this file. If the file is locked, the panel shows
+its path. Close the program using it and choose **Retry file removal**.
+The retry checks that the temporary file still belongs to that job.
+Organizer also tries to remove the input snapshot on success or cancellation.
+Failed runs keep their snapshots for diagnosis. When another run starts,
+Organizer keeps up to 10 recent job folders and prunes inactive ones older
+than 30 days.
 
-A plate whose parts all fit takes a few seconds. A crowded plate that
-overflows takes about 20 seconds (18 snowflakes, 80 mm), because the finer
-retry runs too. The work runs in the background, so OrcaSlicer stays usable,
-and the panel shows progress.
+If you close the panel or switch tabs, the run continues. When you return,
+the plugin can publish a completed temporary file without opening it.
+**Open in OrcaSlicer** asks Orca to load a saved result. The panel flags
+results that belong to a different selection. If it cannot confirm a start
+within 10 seconds, check the job status and saved copies before starting
+again. **Check status** asks for the current job without repeating the run.
+
+### Saved copies
+
+Organizer publishes `<project>-arranged-<date>-<time>-<id>.3mf` in plugin
+storage using a hard link. If the name is taken or the filesystem cannot
+create the link, the save fails without overwriting anything. Organizer verifies the published
+file against the checksum of the ZIP written by the worker.
+
+**Saved copies** shows the number and size of arranged files in the storage
+folder. **Move copies older than 7 days** offers only eligible files, excluding
+the current project and the last successful copy. Check for edits or open
+files before confirming. Another Organizer window sharing this folder blocks
+cleanup. Close it and check again. If the files or selection change, review
+the new offer. A failed directory check disables cleanup. Organizer checks the contents
+before and after moving each file. On macOS and Linux it also checks for advisory file
+locks. If an edit arrives during a move, Organizer stops and tries to restore the file
+without overwriting a newer save. Check the recovery folder for files already moved.
+
+OrcaSlicer cannot list every file open in other applications or in windows
+without Organizer. The plugin therefore moves confirmed files to a recovery
+folder named `removed-<id>` in plugin storage. The panel shows its location.
+Open a file there or move it back to recover it. Moving files does not free
+disk space. Review them before manually deleting any you no longer need.
 
 ## Organizer tab and the Script
 
@@ -151,12 +181,12 @@ does with its current project or windows was not tested, so the panel does not
 say. When the plugin does not answer, the tab says so and offers **Try again**,
 which asks the plugin for its state again (the host has no API to reload a tab).
 
-The tab keeps no state: the plugin does. Reloading the tab asks the plugin
-for the current run. The plugin never posts to the tab from its worker
-thread, because the host does not document that as thread-safe; the tab asks
-for progress every second while a run is busy and every three seconds while
-idle, and only while it is visible. A host without the Pages capability
-loads the plugin without the tab and keeps the Script.
+If the host connection is missing at startup, the panel shows a connection
+notice and tries to bind again automatically. The plugin owns the run.
+When you reload the tab, it asks the plugin for the current job. Only the
+UI thread sends messages to the tab. A visible tab polls every second
+during a run and every three seconds while idle. A host without the Pages
+capability loads the plugin without the tab and keeps the Script.
 
 ## Command line
 
@@ -174,9 +204,13 @@ Add `--fill` to fill the plate with copies, and `--copies N` to add at most N of
 retry on a 0.25 mm grid with 15° steps if parts are left over. Use `--step`
 and `--res` instead to choose the rotation step and grid size yourself;
 `--step 0` keeps every part's orientation. The CLI writes to the `dst` you
-give it, replacing an existing file there.
+give it, replacing an existing file there. Use a separate destination to
+keep the input. With a nonzero step, the candidates include the original
+angle and absolute multiples of the step relative to the bed.
 
 Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
+Both dimensions must be finite and positive. Real printer profiles may use
+negative coordinates. Invalid bed or clearance values stop the run.
 
 ## Known limits
 
@@ -193,24 +227,20 @@ Pass `--bed 270x270` for plain 3MF files that carry no printer settings.
 - Seven languages exist (en, pt-BR, es, de, zh-CN, pl, ru), and the wording of the last six was not reviewed by a
   native speaker beyond the author. The panel's own colors (buttons, errors)
   were chosen for contrast on the light and dark backgrounds it detects; the
-  colors Orca really passes were not measured. The panel is a Vue 3 + PrimeVue app
+  colors Orca really passes were not measured. The panel is a Vue 3 + Tailwind CSS app
   (`ui/`); it was exercised in headless Chrome with a mock host bridge, never in
   OrcaSlicer's WebView. Its layout uses CSS container queries and `color-mix()`
   and an embedded Manrope font; how the macOS, Windows and Linux WebViews draw
   them was not checked.
-- Disabling or reloading the plugin during a run cancels it: the worker
-  stops at its next step and leaves no arranged copy. Earlier copies are
-  untouched. A host without the Pages capability gives the plugin no unload
-  hook, so there a run keeps going in the background and its copy lands in
-  the storage folder with no panel to show it.
-- The project snapshot a run starts from is taken by OrcaSlicer's own
-  export, which runs on its UI thread, so a very large project can pause the
-  window briefly when a run starts. The arranged copy is written in the
-  background.
-- The arranged copy opens in a new OrcaSlicer window on macOS, Windows and
-  Linux unless single-instance mode is on (OrcaSlicer's default is off). The
-  host offers plugins no call to load a project into the current window, so
-  the plugin asks the OS to open the file. When the current window has
-  unsaved changes the panel says how to open the copy by hand if it did not
-  open. If no launcher is found, the panel shows the
-  file path to open by hand.
+- On a host with the Pages capability, disabling or reloading the plugin
+  during a run cancels it. The worker stops at the next checkpoint.
+  A locked temporary file may remain in the job folder. The plugin logs
+  its path if the panel has already closed. A host without Pages has no
+  unload hook, so its worker may continue after the panel closes.
+- OrcaSlicer exports the snapshot on its UI thread. A large project
+  may pause the window briefly. The worker plans the arrangement and
+  writes the temporary file in the background. Auto tests many angles
+  and a crowded plate can need a second attempt on a finer grid.
+- Organizer asks the operating system to open the saved copy. OrcaSlicer
+  controls which window it opens in. If the copy does not appear, check
+  for unsaved changes first and open the saved file manually.

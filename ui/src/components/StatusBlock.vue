@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { computed, watch } from 'vue';
 import { OuiBanner } from '@orca-plugins/ui-foundation/src/components';
 import type { StatusLine } from '../status';
 import { useOrganizer } from '../useOrganizer';
 
-const { s, state, statusView } = useOrganizer();
+const { s, state, statusView, retryCleanup } = useOrganizer();
 
 type Indexed = StatusLine & { index: number };
 /** A banner's bold first line and what follows it. */
@@ -12,6 +13,7 @@ const split = (lines: Indexed[]) => ({ head: lines[0], rest: lines.slice(1) });
 
 const lines = computed<Indexed[]>(() => statusView.value.lines.map((line, index) => ({ ...line, index })));
 const error = computed(() => statusView.value.error);
+const leftover = computed(() => state.status?.kind === 'job' && state.status.msg?.remaining);
 // What happened, as a banner. The saved copy shows the rest itself (ResultCard): what to check, the fine print, how opening went.
 const outcome = computed(() => lines.value.filter((l) => l.kind === 'main' || l.kind === 'cause' || l.kind === 'next' || l.kind === 'info'));
 const warnings = computed(() => lines.value.filter((l) => l.kind === 'warn'));
@@ -36,14 +38,21 @@ watch(warnKeys, (now, old) => old.filter((k) => !now.includes(k)).forEach((k) =>
        card shows the same thing, and a result for another selection shows it in its card: then the sentence is kept
        for screen readers only. -->
   <div id="status" class="status" :class="{ 'oui-sr': state.busy || folded }" role="status" aria-live="polite" aria-atomic="true" :aria-busy="state.busy">
-    <!-- Each banner is bound to its condition (show): when it clears, a dismissal is forgotten. -->
-    <OuiBanner :show="!error && outcome.length > 0" role="none" :tone="state.resultVisible ? 'success' : 'neutral'" :title="split(outcome).head?.text ?? ''" :data-i="split(outcome).head?.index"
-      dismissible :dismiss-key="key('outcome', split(outcome).head?.text)" :close-label="s.close">
-      <template v-if="split(outcome).rest.length" #default>
-        <span v-for="line in split(outcome).rest" :key="line.key" :class="['line', line.kind]" :data-i="line.index">{{ line.text }}</span>
-      </template>
-    </OuiBanner>
-    <OuiBanner v-for="line in warnings" :key="line.key" :show="!error" role="none" tone="warn" :title="line.text" :data-i="line.index" dismissible :dismiss-key="key('warn', line.text)" :close-label="s.close" />
+    <template v-if="state.busy || folded">
+      <span v-for="line in [...outcome, ...warnings]" :key="line.key" :data-i="line.index" class="line">{{ line.text }}</span>
+    </template>
+    <template v-else>
+      <OuiBanner :show="!error && outcome.length > 0" role="none" :tone="state.resultVisible ? 'success' : 'neutral'" :title="split(outcome).head?.text ?? ''" :data-i="split(outcome).head?.index"
+        :dismissible="!leftover" :dismiss-key="key('outcome', split(outcome).head?.text)" :close-label="s.close">
+        <template v-if="split(outcome).rest.length" #default>
+          <span v-for="line in split(outcome).rest" :key="line.key" :class="['line', line.kind]" :data-i="line.index">{{ line.text }}</span>
+        </template>
+        <template v-if="leftover" #actions>
+          <Button id="retry-cleanup" :label="s.retryCleanup" severity="secondary" text size="small" @click="retryCleanup()" />
+        </template>
+      </OuiBanner>
+      <OuiBanner v-for="line in warnings" :key="line.key" :show="!error" role="none" tone="warn" :title="line.text" :data-i="line.index" dismissible :dismiss-key="key('warn', line.text)" :close-label="s.close" />
+    </template>
   </div>
   <!-- An error outside a job (start_failed) is counted: the same sentence sent again shows again. -->
   <OuiBanner :show="error" id="status-error" tone="error" :title="split(said).head?.text ?? ''" :data-i="split(said).head?.index"

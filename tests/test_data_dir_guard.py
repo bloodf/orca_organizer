@@ -62,7 +62,7 @@ def flow(tmp: Path):
         m = sa._mesh_state["mesh"]
         assert m.root == "" and m._presence_path(sa.MESH_ID) == "", "memory-only mesh: no data folder"
         assert Path(sa._storage_path()).resolve().is_relative_to(tmp.resolve()), sa._storage_path()
-        page.on_message({"action": "arrange", "spacing": 1})
+        page.on_message({**tp.selection(sa), "action": "arrange", "spacing": 1})
         job = sa._session.job
         tp.drive_page(page, log, lambda: job.state == "done", ui)
         m.beat()

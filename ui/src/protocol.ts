@@ -10,6 +10,7 @@ export interface Ctx {
 
 export interface Cause {
   code: string;
+  whole?: boolean;
   plate?: number;
   plates?: number;
   unit?: string;
@@ -45,6 +46,8 @@ export interface JobMsg {
   subject?: string;
   cause?: Cause;
   detail?: string;
+  remaining?: string;
+  saveBusy?: boolean;
   placed?: number;
   added?: number;
   by_object?: Record<string, number>;
@@ -66,6 +69,9 @@ export interface StaleRef {
 
 /** A message from the plugin. Every field is optional: a poll answers with everything, a job post with part. */
 export interface HostMessage {
+  seq?: number;
+  selection?: string;
+  request?: string;
   sync?: boolean;
   start?: boolean;
   /** With a start_failed: the failure answers an Arrange or Fill request (other errors carry no flag). */
@@ -94,6 +100,8 @@ export interface HostMessage {
 }
 
 export interface Copies {
+  token?: string;
+  busy?: boolean;
   count: number;
   bytes: number;
   /** Copies older than `days`, which the page offers to remove (never the open one or the last run's). */
@@ -103,6 +111,9 @@ export interface Copies {
 }
 
 export interface Removed {
+  changed?: boolean;
+  unavailable?: boolean;
+  recovery?: string;
   count: number;
   bytes: number;
   failed: number;
@@ -130,11 +141,11 @@ export interface Prefs {
 
 export type OutMessage =
   | { action: 'hello' }
-  | { action: 'poll' }
+  | { action: 'poll'; request?: string }
   | { action: 'recheck' }
-  | { action: 'remove_copies' }
-  | { action: 'arrange' | 'fill'; spacing: number; rotation: Rotation; copies?: number }
-  | { action: 'cancel' | 'open' | 'finish'; job: string | null };
+  | { action: 'remove_copies'; token: string }
+  | { action: 'arrange' | 'fill'; selection: string; plate: number; request: string; spacing: number; rotation: Rotation; copies?: number }
+  | { action: 'cancel' | 'open' | 'finish' | 'retry_cleanup'; job: string | null };
 
 /** The bridge the host injects into the page. */
 export interface Bridge {
@@ -147,10 +158,10 @@ declare global {
   var orca: Bridge | undefined;
 }
 
-export function hostBridge(): Bridge {
+export function hostBridge(): Bridge | null {
   const bridge = globalThis.orca;
   if (!bridge || typeof bridge.postMessage !== 'function' || typeof bridge.onMessage !== 'function') {
-    throw new Error('The Orca bridge (orca.postMessage / orca.onMessage) is not available in this page.');
+    return null;
   }
   return bridge;
 }

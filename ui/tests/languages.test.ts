@@ -42,7 +42,7 @@ async function walk(lang: Lang): Promise<string[][]> {
   const host = lang === 'en' ? 'en_US' : HOST[lang];
   const seen: string[][] = [];
   const look = () => void seen.push(readable());
-  const sync = (extra: Record<string, unknown>) => panel.deliver({ sync: true, lang: host, job: null, busy: false, context: 'x', stale: '', stale_ref: null, ...extra } as never);
+  const sync = (extra: Record<string, unknown>) => panel.deliver({ sync: true, selection: 'selected', lang: host, job: null, busy: false, context: 'x', stale: '', stale_ref: null, ...extra } as never);
   const running = (msg: Record<string, unknown>) => sync({ job: 'j1', busy: true, text: 'EN', ctx: ctx(3), msg: { ...REF, ...msg } });
 
   vi.useFakeTimers(); // the page's clock: the walk ends with the plugin falling silent
@@ -106,7 +106,7 @@ async function walk(lang: Lang): Promise<string[][]> {
 }
 
 // What the walk itself put on the page (project, parts, paths, raw details), names that are never translated, and units.
-const DATA = /\/s\/P-arranged\.3mf|P-arranged\.3mf|no project|no permission|disk full|boom|inch|numpy|Pillow|block|\b[a-dP]\b/g;
+const DATA = /\/example\/arranged\.tmp|\/s\/P-arranged\.3mf|P-arranged\.3mf|no project|no permission|disk full|boom|inch|numpy|Pillow|block|\b[a-dP]\b/g;
 const NAMES = /Shape-Aware Arrange|Organizer|OrcaSlicer|Orca Cloud|Orca|\bmm\b|\bXY\b|\b3D\b|Ctrl\+C|⌘C|\bMac\b/g;
 const hasWords = (text: string) => /\p{L}/u.test(text.replace(DATA, '').replace(NAMES, ''));
 
@@ -121,7 +121,7 @@ describe('the page in every language', () => {
     expect(english.flat().some((t) => t === 'Organizer is not answering.')).toBe(true);
     expect(english.flat().some((t) => t === 'Technical details')).toBe(true);
     expect(english.flat().some((t) => t === 'Requirements')).toBe(true);
-    expect(english.flat().some((t) => t.startsWith('Could not copy automatically'))).toBe(true);
+    expect(english.flat().some((t) => t === 'Copy failed. Path selected. Press Ctrl+C (⌘C on Mac).')).toBe(true);
   });
 
   it.each(TRANSLATED)('%s: no state of the page shows an English sentence', async (lang) => {
@@ -189,7 +189,7 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
     opened: 'Se pidió a OrcaSlicer que abriera esta copia, en una ventana nueva salvo que el modo de instancia única esté activado.',
     again: 'Nueva organización',
     failed: 'P, cama 2: no se pudo organizar.\nLa cama 2 no tiene objetos imprimibles.\nSiguiente paso: Selecciona otra cama o añade piezas a esta.',
-    startFailed: 'No se pudo iniciar: La rotación debe ser automática, solo pasos de 90° o mantener la orientación.\nSiguiente paso: Elige una de las tres opciones.',
+    startFailed: 'No se pudo iniciar: La rotación permite mantener el ángulo, alinear con los ejes de la cama o usar cualquier ángulo.\nSiguiente paso: Elige una de las tres opciones.',
     stale: 'La ejecución de abajo es de sin título, cama 2, no de la selección actual.',
     offline: 'Organizer no responde.',
   },
@@ -214,7 +214,7 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
     opened: 'OrcaSlicer wurde gebeten, diese Kopie in einem neuen Fenster zu öffnen, sofern der Einzelinstanzmodus nicht aktiv ist.',
     again: 'Neue Anordnung',
     failed: 'P, Platte 2: Anordnen ist fehlgeschlagen.\nPlatte 2 enthält keine druckbaren Objekte.\nNächster Schritt: Wählen Sie eine andere Platte oder legen Sie Teile auf diese.',
-    startFailed: 'Start nicht möglich: Die Drehung muss „Automatisch“, „Nur 90°-Schritte“ oder „Ausrichtung beibehalten“ sein.\nNächster Schritt: Wählen Sie eine der drei Optionen.',
+    startFailed: 'Start nicht möglich: Die Drehung kann den Winkel beibehalten, an den Bettachsen ausrichten oder jeden Winkel zulassen.\nNächster Schritt: Wählen Sie eine der drei Optionen.',
     stale: 'Der Durchlauf unten gehört zu unbenannt, Platte 2, nicht zur aktuellen Auswahl.',
     offline: 'Organizer antwortet nicht.',
   },
@@ -239,7 +239,7 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
     opened: '已请求 OrcaSlicer 打开此副本；除非已开启单实例模式，否则会在新窗口中打开。',
     again: '重新摆放',
     failed: 'P，盘 2：无法自动摆放。\n盘 2 上没有可打印的对象。\n下一步：请选择其他盘，或向该盘添加零件。',
-    startFailed: '无法开始：旋转必须是“自动”“仅 90° 步长”或“保持朝向”。\n下一步：请从三个选项中选择一个。',
+    startFailed: '无法开始：旋转模式可保留原角度、与热床坐标轴对齐或允许任意角度。\n下一步：请从三个选项中选择一个。',
     stale: '下方的任务属于“未命名，盘 2”，不属于当前选择。',
     offline: 'Organizer 无响应。',
   },
@@ -264,7 +264,7 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
     opened: 'Poproszono OrcaSlicer o otwarcie tej kopii w nowym oknie, chyba że włączony jest tryb jednej instancji.',
     again: 'Nowe rozmieszczenie',
     failed: 'P, płyta 2: nie udało się rozmieścić.\nPłyta 2 nie ma obiektów do druku.\nNastępny krok: Wybierz inną płytę albo dodaj na nią części.',
-    startFailed: 'Nie można uruchomić: Obrót musi mieć wartość „Automatyczny”, „Tylko co 90°” lub „Zachowaj orientację”.\nNastępny krok: Wybierz jedną z trzech opcji.',
+    startFailed: 'Nie można uruchomić: Obrót może zachować kąt, wyrównać do osi stołu lub dopuścić dowolny kąt.\nNastępny krok: Wybierz jedną z trzech opcji.',
     stale: 'Poniższa operacja dotyczy: bez nazwy, płyta 2, a nie bieżącego wyboru.',
     offline: 'Organizer nie odpowiada.',
   },
@@ -289,25 +289,25 @@ const WORDING: Record<'es' | 'de' | 'zh-CN' | 'pl' | 'ru', Wording> = {
     opened: 'OrcaSlicer получил запрос на открытие этой копии в новом окне, если не включён режим одного экземпляра.',
     again: 'Новая расстановка',
     failed: 'P, стол 2: не удалось расставить модели.\nНа столе 2 нет моделей для печати.\nЧто делать: Выберите другой стол или добавьте детали на этот.',
-    startFailed: 'Не удалось запустить: Для вращения допустимы только «Любой угол», «Только по 90°» или «Не вращать».\nЧто делать: Выберите один из трёх вариантов.',
+    startFailed: 'Не удалось запустить: Можно сохранить угол, выровнять детали по осям стола или разрешить любой угол вращения.\nЧто делать: Выберите один из трёх вариантов.',
     stale: 'Задача ниже относится к «без названия, стол 2», а не к текущему выбору.',
     offline: 'Organizer не отвечает.',
   },
 };
 
 describe.each(Object.entries(WORDING) as [keyof typeof WORDING, Wording][])('the page in %s', (lang, w) => {
-  const sync = (extra: Record<string, unknown> = {}) => panel.deliver({ sync: true, lang: w.host[0], job: null, busy: false, ...extra } as never);
+  const sync = (extra: Record<string, unknown> = {}) => panel.deliver({ sync: true, selection: 'selected', lang: w.host[0], job: null, busy: false, ...extra } as never);
 
   it('follows the browser until OrcaSlicer names its language, then OrcaSlicer wins', async () => {
     panel = await mountPanel({ language: lang });
     expect(document.documentElement.lang).toBe(lang);
     expect(panel.text('#context')).toBe(w.reading);
-    await panel.deliver({ sync: true, lang: 'en_US', job: null, busy: false, ctx: ctx(3) });
+    await panel.deliver({ sync: true, selection: 'selected', lang: 'en_US', job: null, busy: false, ctx: ctx(3) });
     expect(document.documentElement.lang).toBe('en');
     expect(panel.text('#go')).toContain('Arrange plate 2');
     for (const host of w.host) {
-      await panel.deliver({ sync: true, lang: 'en_US', job: null, busy: false, ctx: ctx(3) });
-      await panel.deliver({ sync: true, lang: host, job: null, busy: false, ctx: ctx(3) });
+      await panel.deliver({ sync: true, selection: 'selected', lang: 'en_US', job: null, busy: false, ctx: ctx(3) });
+      await panel.deliver({ sync: true, selection: 'selected', lang: host, job: null, busy: false, ctx: ctx(3) });
       expect(document.documentElement.lang, host).toBe(lang);
       expect(panel.text('#go'), host).toContain(w.go);
     }
@@ -338,7 +338,7 @@ describe.each(Object.entries(WORDING) as [keyof typeof WORDING, Wording][])('the
     expect(panel.q<HTMLInputElement>('#spacing')!.value).toBe(w.decimal + ' mm'); // the unit stays a symbol
     panel.q('#go')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: 2.5, rotation: 'auto' }]);
+    expect(panel.takeRequests()).toEqual([{ action: 'arrange', selection: 'selected', plate: 2, request: expect.any(String), spacing: 2.5, rotation: 'auto' }]);
   });
 
   it('shows a run, its count and the plate it is for', async () => {

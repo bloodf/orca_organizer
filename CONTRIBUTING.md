@@ -8,7 +8,7 @@ showed. If a run failed, the project snapshot in `jobs/<id>/` of the plugin's st
 ## Layout
 
 The plugin is one file, `shape_arrange.py`: the nesting core, the OrcaSlicer entries and the embedded panel.
-The panel's source is a Vue 3 + PrimeVue app in `ui/`, compiled into one offline HTML file and embedded in
+The panel's source is a Vue 3 + Tailwind CSS app in `ui/`, compiled into one offline HTML file and embedded in
 `shape_arrange.py`. Do not edit the embedded block by hand.
 
 ## Build and test

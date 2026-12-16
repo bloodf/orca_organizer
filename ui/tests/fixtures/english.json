@@ -17,6 +17,7 @@
   "plate_gone",
   "plate_locked",
   "plate_missing",
+  "selection_changed",
   "spacing_large"
  ],
  "phases": [
@@ -309,6 +310,72 @@
     "action": "arrange",
     "code": "failed",
     "cause": {
+     "code": "selection_changed",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not arrange.\nThe selected project or plate changed.\nNext: Check the current selection and click again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
+     "code": "selection_changed",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not fill.\nThe selected project or plate changed.\nNext: Check the current selection and click again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "code": "start_failed",
+    "cause": {
+     "code": "selection_changed",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow"
+    },
+    "detail": "d"
+   },
+   "text": "Could not start: The selected project or plate changed.\nNext: Check the current selection and click again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "arrange",
+    "code": "failed",
+    "cause": {
      "code": "bad_rotation",
      "plate": 3,
      "plates": 2,
@@ -322,7 +389,7 @@
     },
     "detail": "d"
    },
-   "text": "P, plate 2: could not arrange.\nRotation must be automatic, only 90° steps or keep orientation.\nNext: Choose one of the three options.",
+   "text": "P, plate 2: could not arrange.\nChoose a rotation mode that keeps the angle, aligns to the bed axes or allows any angle.\nNext: Choose one of the three options.",
    "error": true
   },
   {
@@ -345,7 +412,7 @@
     },
     "detail": "d"
    },
-   "text": "P, plate 2: could not fill.\nRotation must be automatic, only 90° steps or keep orientation.\nNext: Choose one of the three options.",
+   "text": "P, plate 2: could not fill.\nChoose a rotation mode that keeps the angle, aligns to the bed axes or allows any angle.\nNext: Choose one of the three options.",
    "error": true
   },
   {
@@ -365,7 +432,7 @@
     },
     "detail": "d"
    },
-   "text": "Could not start: Rotation must be automatic, only 90° steps or keep orientation.\nNext: Choose one of the three options.",
+   "text": "Could not start: Choose a rotation mode that keeps the angle, aligns to the bed axes or allows any angle.\nNext: Choose one of the three options.",
    "error": true
   },
   {
@@ -652,7 +719,7 @@
     },
     "detail": "d"
    },
-   "text": "P, plate 2: could not arrange.\nThe project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "text": "P, plate 2: could not arrange.\nThe project has an invalid setting.\nNext: Save the project again in OrcaSlicer and retry.",
    "error": true
   },
   {
@@ -675,7 +742,7 @@
     },
     "detail": "d"
    },
-   "text": "P, plate 2: could not fill.\nThe project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "text": "P, plate 2: could not fill.\nThe project has an invalid setting.\nNext: Save the project again in OrcaSlicer and retry.",
    "error": true
   },
   {
@@ -695,7 +762,7 @@
     },
     "detail": "d"
    },
-   "text": "Could not start: The project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "text": "Could not start: The project has an invalid setting.\nNext: Save the project again in OrcaSlicer and retry.",
    "error": true
   },
   {
@@ -1233,6 +1300,21 @@
     "action": "fill",
     "code": "failed",
     "cause": {
+     "code": "bad_settings",
+     "whole": true,
+     "key": "plater_id"
+    }
+   },
+   "text": "P, plate 2: could not fill.\nThe project file has a setting that is not a number.\nNext: Save the project again in OrcaSlicer and retry.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
      "code": "unexpected"
     },
     "detail": "boom"
@@ -1269,7 +1351,7 @@
     "action": "arrange",
     "code": "cancelled"
    },
-   "text": "P, plate 2: cancelled. Nothing was written or opened."
+   "text": "P, plate 2: cancelled. No arranged copy was saved or opened."
   },
   {
    "msg": {
@@ -1291,12 +1373,21 @@
   },
   {
    "msg": {
+    "stem": "P",
+    "plate": 2,
+    "code": "cancelled",
+    "remaining": "/example/arranged.tmp"
+   },
+   "text": "P, plate 2: cancelled. A temporary file remains at /example/arranged.tmp"
+  },
+  {
+   "msg": {
     "stem": null,
     "plate": 1,
     "action": "arrange",
     "code": "cancelled"
    },
-   "text": "untitled, plate 1: cancelled. Nothing was written or opened."
+   "text": "untitled, plate 1: cancelled. No arranged copy was saved or opened."
   },
   {
    "msg": null,
@@ -1697,7 +1788,7 @@
     "open": "asked",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
+   "text": "Placed 3 objects.\nParts kept their angle or aligned to the bed axes.\nOrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1719,7 +1810,7 @@
     "open": "dirty",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
+   "text": "Placed 3 objects.\nParts kept their angle or aligned to the bed axes.\nIf the copy did not open, save or discard your changes in OrcaSlicer, then open it by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1741,7 +1832,7 @@
     "open": "later",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nFinished while the panel was closed. The copy is not open yet.",
+   "text": "Placed 3 objects.\nParts kept their angle or aligned to the bed axes.\nFinished while the panel was closed. The copy is not open yet.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1763,7 +1854,7 @@
     "open": "failed",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nCould not open it automatically. Open the file by hand.",
+   "text": "Placed 3 objects.\nParts kept their angle or aligned to the bed axes.\nCould not open it automatically. Open the file by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {
@@ -1785,7 +1876,7 @@
     "open": "none",
     "detail": "no permission"
    },
-   "text": "Placed 3 objects.\nRotation was limited to 90° steps.\nCould not find OrcaSlicer to open it. Open the file by hand.",
+   "text": "Placed 3 objects.\nParts kept their angle or aligned to the bed axes.\nCould not find OrcaSlicer to open it. Open the file by hand.",
    "path": "/s/P-arranged.3mf"
   },
   {

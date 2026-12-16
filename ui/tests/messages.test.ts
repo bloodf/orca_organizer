@@ -82,6 +82,14 @@ describe('messages', () => {
     expect(strings('zh-CN').list).toBe('、');
   });
 
+  it.each(LANGS)('%s distinguishes a numeric metadata error from an invalid printer profile', (lang) => {
+    const numeric = cause(lang, 'bad_settings', { whole: true });
+    const profile = cause(lang, 'bad_settings');
+    expect(numeric[0]).not.toBe(profile[0]);
+    expect(numeric[1]).toBe(profile[1]);
+    if (lang !== 'en') expect(numeric[0]).not.toBe(cause('en', 'bad_settings', { whole: true })[0]);
+  });
+
   it('every error code Python can raise is explained in every language', () => {
     for (const lang of LANGS) for (const code of fixtures.error_codes) expect(strings(lang).err[code], `${lang} ${code}`).toBeTruthy();
     expect(Object.keys(ENGLISH.err).filter((c) => c !== 'unexpected').sort()).toEqual([...fixtures.error_codes].sort());

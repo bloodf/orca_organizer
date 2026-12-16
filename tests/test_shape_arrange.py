@@ -7,6 +7,8 @@ import json
 import math
 import sys
 import tempfile
+import threading
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import shape_arrange as sa  # noqa: E402
+from test_packing import gap  # noqa: E402
 
 sa._deps()  # numpy and Pillow load on first need; these tests call the core directly
 
@@ -108,6 +111,54 @@ def footprint(item, origin, res=0.1):
         for tri in px[t].tolist():
             draw.polygon([tuple(p) for p in tri], fill=1)
     return np.array(img, dtype=bool), px
+
+
+def rectangle(w, h):
+    return {"printable_area": ["0x0", f"{w}x0", f"{w}x{h}", f"0x{h}"]}
+
+
+def test_cross_plate_obstacles_do_not_move_or_overlap():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        for locked, printable, preset in [(0, "1", sa.AUTO), (1, "1", {"step": 0}), (1, "false", {"step": 0})]:
+            plates = ('<config><plate><metadata key="plater_id" value="1"/>'
+                      f'<metadata key="locked" value="{locked}"/></plate>'
+                      '<plate><metadata key="plater_id" value="2"/></plate></config>')
+            fixed = tf(0, 95, 45)
+            simple_project(src, [box(0, 0, 100, 10), box(0, 0, 10, 10)],
+                           [(0, fixed), (1, tf(0, 125, 5))], rectangle(100, 100), plates)
+            rewrite_entry(src, "3D/3dmodel.model",
+                          lambda b: b.replace(b"<item ", f'<item printable="{printable}" '.encode(), 1))
+            report = sa.arrange_3mf(src, dst, sa.Params(plate=2, **preset))
+            assert report["placed"] == 1 and not report["unplaced"]
+            out = sa.Package(dst)
+            bar, block = out.items()
+            out.close()
+            assert np.array_equal(bar.transform, sa._mat_from_3mf(fixed))
+            xy = block.parts[0][0][:, :2]
+            assert xy[:, 0].min() >= 120 and xy[:, 0].max() <= 220
+            assert xy[:, 1].max() <= 43 or xy[:, 1].min() >= 57 or xy[:, 0].min() >= 197, xy
+
+
+def test_nearly_equal_scales_do_not_share_masks_or_lattice_spots():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        for length, scales in [(100000, [0.000400, 0.000449]), (50000, [0.000800, 0.000849])]:
+            for order in [scales, scales[::-1]]:
+                for fill, preset in [(False, {"step": 0}), (True, {"step": 0}), (False, sa.AUTO), (True, sa.AUTO)]:
+                    transforms = [(0, f"{s} 0 0 0 1 0 0 0 1 {x} 2 0") for s, x in zip(order, (2, 50))]
+                    simple_project(src, [box(0, 0, length, 15)], transforms, rectangle(97, 65 if fill else 28))
+                    report = sa.arrange_3mf(src, dst, sa.Params(spacing=1, fill=fill, copies=2, **preset))
+                    assert report["placed"] == 2 and report["added"] == (2 if fill else 0), report
+                    out = sa.Package(dst)
+                    # The first four box vertices are its base. Test the actual edges after reopening
+                    # because the Auto result can be rotated and its bounding boxes can overlap.
+                    polygons = [v[:4, :2] for it in out.items() for v, _ in it.parts]
+                    out.close()
+                    assert len(polygons) == (4 if fill else 2)
+                    for i, polygon in enumerate(polygons):
+                        for other in polygons[:i]:
+                            assert gap(polygon, other) >= 1 - 1e-6, (polygon, other)
 
 
 def test_interlocking_combs_fit_on_plate_2():
@@ -376,6 +427,32 @@ def tower_overlap(path: Path) -> int:
     return hits
 
 
+def test_sparse_tower_coordinates_keep_the_selected_plate_index():
+    plates = ''.join(f'<plate><metadata key="plater_id" value="{i}"/></plate>' for i in (1, 2, 3))
+    meta = filament_settings(1, 2).replace("</config>", plates + "</config>")
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        def run(x, y):
+            settings = dict(rectangle(80, 60), enable_prime_tower="1", prime_tower_width="12",
+                            prime_tower_brim_width="1", wipe_tower_x=x, wipe_tower_y=y)
+            simple_project(src, [box(0, 0, 10, 10)] * 2, [(0, tf(0, 102, 7)), (1, tf(0, 120, 7))], settings, meta)
+            return sa.arrange_3mf(src, dst, sa.Params(plate=2, spacing=1, step=0))
+        for x, y in [(["", "34", "5"], [None, "24", "5"]), ([None, "34"], ["", "24"]), ("34", "24")]:
+            report = run(x, y)
+            assert report["prime_tower"] and report["placed"] == 2
+            out = sa.Package(dst)
+            for item in out.items():
+                xy = item.parts[0][0][:, :2] - [96, 0]
+                lo, hi = xy.min(0), xy.max(0)
+                assert hi[0] <= 32 or lo[0] >= 48 or hi[1] <= 22 or lo[1] >= 44.75, xy
+            out.close()
+            dst.unlink()
+        for x, y, key in [(["5"], "24", "x"), (["5", ""], ["5", None], "x"),
+                          ("34", [5, None, 5], "y"), (None, 24, "x"), (34, "NaN", "y")]:
+            error = expect_error(lambda: run(x, y), "wipe_tower_" + key)
+            assert error.code == "bad_settings" and not dst.exists()
+
+
 def test_prime_tower_is_kept_free_with_two_filaments():
     blocks = [(0, tf(0, 5 + 12 * (i % 8), 5 + 12 * (i // 8))) for i in range(12)] + \
              [(1, tf(0, 5 + 12 * (i % 8), 50 + 12 * (i // 8))) for i in range(12)]
@@ -482,6 +559,27 @@ def test_rotated_prime_tower_matches_orca_corners():
             assert overlap == 0, f"{overlap} cells of parts on the {angle} deg tower"
 
 
+def test_fill_uses_placed_originals_and_separates_same_named_objects():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        for small, preset in [(1, sa.AUTO), (1, {"step": 0}), (10, {"step": 0})]:
+            simple_project(src, [box(0, 0, 8, 8), box(0, 0, 100, 5)],
+                           [(0, tf(0, 5, 5))] * small + [(1, tf(0, 0, 25))], rectangle(60, 60))
+            report = sa.arrange_3mf(src, dst, sa.Params(fill=True, copies=4, **preset))
+            assert report["placed"] == small and report["unplaced"] == ["object 2"], report
+            assert report["added_by_object"] == {"object 1": 4}, report
+            out = sa.Package(dst)
+            assert [it.object_id for it in out.items()][-4:] == ["1"] * 4
+            out.close()
+        names = filament_settings(1, 1).replace('value="o1"', 'value="Case"').replace('value="o2"', 'value="Case"')
+        simple_project(src, [box(0, 0, 8, 8)] * 2, [(0, tf(0, 5, 5)), (1, tf(0, 20, 5))], rectangle(60, 60), names)
+        report = sa.arrange_3mf(src, dst, sa.Params(step=0, fill=True, copies=4))
+        out = sa.Package(dst)
+        assert [it.object_id for it in out.items()][-4:] == ["1", "2", "1", "2"]
+        out.close()
+        assert report["added_by_object"] == {"Case (#1)": 2, "Case (#2)": 2}, report
+
+
 def test_fill_takes_turns_between_models_on_the_pattern_path():
     """C4: two models with equal geometry but distinct identities get equal shares of the copies,
     also when the repeating-pattern (lattice) layout wins."""
@@ -533,6 +631,49 @@ def test_non_millimetre_unit_is_rejected_before_writing():
 
 
 CORE_URI = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+
+
+def test_wrapped_transforms_and_config_quotes_survive_fill():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        note = '<!-- <m:item objectid="1" transform="not a matrix"/> -->'
+        metadata = ("<config><!-- <plate></plate> --><plate><metadata value='1' key='plater_id'/>"
+                    "<model_instance><metadata value='90' key='identify_id'/></model_instance></plate></config>")
+        for quote in ["'", '"']:
+            tags = []
+            for i, angle in enumerate([30, 15, 20]):
+                value = tf(angle, 10, 7 + i * 15).replace(" ", "\n", 1)
+                flag = ("true", "1", "false")[i]
+                tags.append(f"<m:item objectid='1' note='a > b transform=\"vendor\"' "
+                            f"transform = {quote}{value}{quote} printable='{flag}'/>")
+            raw_project(src, f'<model {CORE_NS}><resources>{mesh_xml(1, box(0, 0, 10, 7))}</resources>'
+                             f'<m:build xmlns:m="{CORE_URI}">{note}{"".join(tags)}</m:build></model>',
+                        {"Metadata/model_settings.config": metadata,
+                         "Metadata/project_settings.config": json.dumps(rectangle(80, 60))})
+            result = sa.arrange_3mf(src, dst, sa.Params(step=0, fill=True, copies=1))
+            assert result["placed"] == 2 and result["added"] == 1
+            with zipfile.ZipFile(dst) as z:
+                main = z.read("3D/3dmodel.model").decode()
+                config = z.read("Metadata/model_settings.config").decode()
+            items = ET.fromstring(main).find(sa.CORE + "build").findall(sa.CORE + "item")
+            assert len(items) == 4 and tags[2] in main and note in main
+            for item, angle in zip(items, [30, 15, 20]):
+                assert item.get("note") == 'a > b transform="vendor"'
+                assert np.isclose(sa._z_angle(sa._mat_from_3mf(item.get("transform"))), angle)
+            assert config.startswith(metadata.split("</plate>")[0])
+            ids = [i.get("value") for i in ET.fromstring(config).iter("metadata") if i.get("key") == "identify_id"]
+            assert ids == ["90", "91"]
+
+
+def test_broken_final_xml_is_never_published():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        make_project(src)
+        for method in ["_add_items", "_add_plate_instances"]:
+            pkg = sa.Package(src)
+            setattr(pkg, method, lambda text, *args: text + "<broken>")
+            expect_error(lambda: pkg.write(dst, {}, [("4", np.eye(4))]), "XML")
+            assert not dst.exists()
 
 
 def test_prefixed_build_section_is_arranged_and_filled():
@@ -1161,6 +1302,51 @@ def test_output_that_appears_while_writing_is_not_overwritten():
         assert dst.read_bytes() == b"someone else" and [p.name for p in Path(d).iterdir() if p.suffix == ".tmp"] == []
 
 
+def test_no_clobber_publication_races_and_unsupported_filesystems():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        make_project(src)
+        gate, results = threading.Barrier(2, timeout=10), []
+        link, replace = sa.os.link, Path.replace
+        def concurrent_link(source, target):
+            gate.wait()
+            link(source, target)
+        def late_writer(path, target):
+            if target == dst:
+                dst.write_bytes(b"earlier file")
+            return replace(path, target)
+        def writer(i):
+            matrix = np.eye(4)
+            matrix[0, 3] = i
+            try:
+                sa.Package(src).write(dst, {0: matrix}, overwrite=False)
+                results.append(i)
+            except FileExistsError:
+                results.append(None)
+        try:
+            sa.os.link, Path.replace = concurrent_link, late_writer
+            workers = [threading.Thread(target=writer, args=(i,)) for i in (15, 25)]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(20)
+            assert len(results) == 2 and results.count(None) == 1, results
+            out = sa.Package(dst)
+            assert out.items()[0].transform[0, 3] == next(i for i in results if i)
+            out.close()
+            dst.unlink()
+            def denied(*_):
+                raise OSError("links unsupported")
+            sa.os.link = denied
+            expect_error(lambda: sa.Package(src).write(dst, {}, overwrite=False), "unsupported", exc=OSError)
+            assert not dst.exists() and not list(Path(d).glob("*.tmp"))
+        finally:
+            sa.os.link, Path.replace = link, replace
+        dst.write_bytes(b"replace me")
+        sa.Package(src).write(dst, {})
+        assert zipfile.is_zipfile(dst)
+
+
 def test_plan_refuses_an_empty_plate_and_a_bed_smaller_than_the_grid():
     with tempfile.TemporaryDirectory() as d:
         src = Path(d, "in.3mf")
@@ -1206,10 +1392,38 @@ def test_exclude_areas_are_read_like_orcaslicer():
     assert ex == [[(0, 0), (10, 0), (10, 10), (0, 10)], [(100, 100), (110, 100), (110, 110), (100, 110)]], ex
     origin, blocked = sa._bed_grid([(0, 0), (200, 0), (200, 200), (0, 200)], ex, 1.0)
     assert not blocked[50, 50]  # no diagonal band between the two rectangles
+    # These rectangles have equal and opposite signed areas. Only their individual areas matter.
+    _, opposite = bed_of({"printable_area": square, "bed_exclude_area":
+                          ["0x0", "10x0", "10x10", "0x10", "0x60", "10x60", "10x50", "0x50"]})
+    assert len(opposite) == 2 and opposite[1] == [(0, 60), (10, 60), (10, 50), (0, 50)]
     kobra = "0x0,255x0,255x255,0x255,0x0,2x2,2x253,253x253,253x2,2x2".split(",")
     _, ex = bed_of({"printable_area": ["0x0", "255x0", "255x255", "0x255"], "bed_exclude_area": kobra})
     assert len(ex) == 1 and len(ex[0]) == 10, ex
     assert bed_of({"printable_area": square, "bed_exclude_area": ["0x0"]})[1] == []
+
+
+def test_malformed_beds_and_clearances_never_write_output():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        invalid = {"printable_area": [[], None, ["0x0", "40x0"], ["0x0", "40x0", "40x40", "0xnan"],
+                                      ["0x0", "10x10", "20x20"], ["0x0", "40x0x1", "0x40"],
+                                      ["0x0", "40x40", "0x40", "40x0"], ["0x0", "35x40", "0x40", "40x0"],
+                                      ["0x0", "40x0", "20x0", "20x40", "0x40"]],
+                   "extruder_clearance_radius": [["NaN", "15"], ["15", "-1"], -2, True, "Inf", [None, "9"]],
+                   "extruder_clearance_max_radius": [float("inf"), False, "nan"]}
+        for key, values in invalid.items():
+            for value in values:
+                cfg = {**rectangle(50, 50), "print_sequence": "by object", key: value}
+                simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 5, 5)), (0, tf(0, 15, 5))], cfg)
+                error = expect_error(lambda: sa.arrange_3mf(src, dst, sa.Params(step=0, spacing=1)), key)
+                assert error.code == "bad_settings" and error.args_ == {"key": key} and not dst.exists()
+        assert bed_of({"printable_area": ["-20x-10", "20x-10", "20x10", "-20x10"]})[0][0] == (-20, -10)
+        assert bed_of({"printable_area": ["0x0", "20x0", "20x10", "0x10", "0x0"]})[0]
+        for data in (b"null", b"[]", b"not json", b""):
+            simple_project(src, [box(0, 0, 5, 5)], [(0, tf(0, 0, 0))], rectangle(32, 32))
+            rewrite_entry(src, "Metadata/project_settings.config", lambda _: data)
+            error = expect_error(lambda: sa.arrange_3mf(src, dst, sa.Params(step=0)), "project_settings")
+            assert error.code == "bad_settings" and not dst.exists()
 
 
 def test_unreadable_printer_settings_are_a_named_cause():
@@ -1252,7 +1466,8 @@ def test_command_line_refuses_conflicting_or_malformed_options():
         argv, err = sys.argv, io.StringIO()
         try:
             for extra, says in ((["--auto", "--step", "15"], "--auto"), (["--auto", "--res", "1"], "--auto"),
-                                (["--bed", "wide"], "--bed")):
+                                (["--bed", "wide"], "--bed"), *[([f"--bed={size}"], "--bed")
+                                 for size in ("-40x40", "40x-1", "0x40", "40x0", "nanx40", "40xinf")]):
                 sys.argv = ["shape_arrange.py", str(src), str(dst), "--bed", "60x40", *extra]
                 with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
                     try:
@@ -1262,6 +1477,7 @@ def test_command_line_refuses_conflicting_or_malformed_options():
                     else:
                         raise AssertionError(f"{extra} was accepted")
                 assert says in err.getvalue() and "Traceback" not in err.getvalue(), err.getvalue()
+                assert not dst.exists()
                 err.seek(0), err.truncate()
         finally:
             sys.argv = argv
@@ -1353,6 +1569,14 @@ def test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower():
             pkg.close()
 
 if __name__ == "__main__":
+    test_malformed_beds_and_clearances_never_write_output()
+    test_sparse_tower_coordinates_keep_the_selected_plate_index()
+    test_fill_uses_placed_originals_and_separates_same_named_objects()
+    test_cross_plate_obstacles_do_not_move_or_overlap()
+    test_nearly_equal_scales_do_not_share_masks_or_lattice_spots()
+    test_wrapped_transforms_and_config_quotes_survive_fill()
+    test_broken_final_xml_is_never_published()
+    test_no_clobber_publication_races_and_unsupported_filesystems()
     test_a_locked_plate_is_not_arranged()
     test_unreadable_printer_settings_are_a_named_cause()
     test_command_line_refuses_conflicting_or_malformed_options()

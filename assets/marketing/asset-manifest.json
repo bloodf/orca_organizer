@@ -88,9 +88,9 @@
         1600,
         900
       ],
-      "bytes": 1262928,
-      "sha256": "a6fd837976f9c9ae95c1174d7c925ba6f4072f0d63f81d69af74eab5fc77f2b9",
-      "date": "2026-12-02"
+      "bytes": 1265662,
+      "sha256": "d8b021f11f3643efced96d0e8eda2f3f93166d2fe8a2aa69f526fb091487cb9a",
+      "date": "2026-12-14"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-04-review-en.png",
@@ -166,9 +166,9 @@
         1600,
         900
       ],
-      "bytes": 1274331,
-      "sha256": "25b11272941814e4db3f6d7b5fb4f517efa0a01d5811f1f6906517487e1267fb",
-      "date": "2026-12-02"
+      "bytes": 1278431,
+      "sha256": "0b6783726e62a035ce89aad2cc85f27160c5c52dea5f0524f23018f0cf4f1b7d",
+      "date": "2026-12-14"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-04-review-pt-BR.png",
@@ -270,9 +270,9 @@
         2080,
         1460
       ],
-      "bytes": 152898,
-      "sha256": "99bcb348e87757ffd00a2a41d926c1892d17bcec8222b07757eaeacfeab30735",
-      "date": "2026-12-02"
+      "bytes": 155679,
+      "sha256": "230b059bd3a8ef802ea75bd69469f7e6f57a6f979818d6d03ca9c8017bb638c1",
+      "date": "2026-12-14"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-dark-pt-BR.png",
@@ -283,9 +283,9 @@
         2080,
         1460
       ],
-      "bytes": 168758,
-      "sha256": "e2b4e1ac45c541084ca59555ad988fb0d1cb2c10425689afb8cc0c70c51ae54c",
-      "date": "2026-12-02"
+      "bytes": 172980,
+      "sha256": "70512a1f5fd11a24a4e39f23df9a4667959f18c97120fec72b5f82c00f706707",
+      "date": "2026-12-14"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-light-en.png",
@@ -296,9 +296,9 @@
         2080,
         1460
       ],
-      "bytes": 155121,
-      "sha256": "171b40b39752f3bd90a99d8e433dbad6cf3422a6706abe95052bc506416be56a",
-      "date": "2026-12-02"
+      "bytes": 157594,
+      "sha256": "721b0e6116b0ded56ba1e513738cd7c7ee3e1b529b99457c38daef77783c018e",
+      "date": "2026-12-14"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-light-pt-BR.png",
@@ -309,9 +309,9 @@
         2080,
         1460
       ],
-      "bytes": 170848,
-      "sha256": "54b382c1785003b4e54c244d181dd3ec964d710d50104cde5a52d437dbdf35f4",
-      "date": "2026-12-02"
+      "bytes": 175002,
+      "sha256": "38ba32fa40e1389d9e10fa302f6ed9bf86f36bccecbe21c642506c699b715b99",
+      "date": "2026-12-14"
     }
   ],
   "sources": [
@@ -465,8 +465,8 @@
         2080,
         1460
       ],
-      "bytes": 152123,
-      "sha256": "43f66bdc87b4b3f1ecbf1acbdf910ea39193e9c8193fe17d1a1055ae2e5b5932"
+      "bytes": 154547,
+      "sha256": "2f9258ac1cbdeb01c481e6485b739b3c54e8e5ba77526fe45840444a8ec3a505"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-en.png",
@@ -474,8 +474,8 @@
         1580,
         1522
       ],
-      "bytes": 149263,
-      "sha256": "00d914cbd01485ae90816dda4d836db733bbb38980bf7880729635f72ee61077"
+      "bytes": 151690,
+      "sha256": "a80e787637f0de7cc1afc599333d8408db1ab50f98240e57fa07f7b5d1a6820c"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-pt-BR-wide.png",
@@ -483,8 +483,8 @@
         2080,
         1460
       ],
-      "bytes": 166589,
-      "sha256": "df81fbdf46fb31d20d74e3f1122eb9cc9a747aa354759a53825cf92674d452d9"
+      "bytes": 170144,
+      "sha256": "dd1cac3528d7cbc33437d6670a43714dc96ef714da675bc301386de385ee16a0"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-pt-BR.png",
@@ -492,8 +492,8 @@
         1580,
         1522
       ],
-      "bytes": 161775,
-      "sha256": "c851aefe295e8011d30c702630d03a8662fbad9d25067f50297ab10170005c7c"
+      "bytes": 165333,
+      "sha256": "0038ab362448beb9d9953b5a82ed00dd80a93828d35f3abefee1b9c4e1749cad"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-light-en-wide.png",
@@ -501,8 +501,8 @@
         2080,
         1460
       ],
-      "bytes": 154212,
-      "sha256": "223e20670264587e3a92bfbd50b92c79366018eb96ae53e09819f8bcc5065bb7"
+      "bytes": 156434,
+      "sha256": "dab410412f7d3efe7f9c2be48ab88960c5ccb8b9393ca48c8f8b62b6745c029b"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-light-pt-BR-wide.png",
@@ -510,8 +510,8 @@
         2080,
         1460
       ],
-      "bytes": 168467,
-      "sha256": "a16c117564e74bc398a5d5d7eb2ad609a518aea2f1b1a30ee21db7769803f822"
+      "bytes": 171995,
+      "sha256": "e2071c9ec5450c26fd8096178a81f8c6ea2563b1aefb9c2039b004ede66f4b5b"
     },
     {
       "file": "assets/marketing/source/screens/screen-arranged-dark-en.png",

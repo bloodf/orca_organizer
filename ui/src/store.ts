@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue';
 import { showToast } from '@orca-plugins/ui-foundation/src/components/toast';
 import { localeOf, numberFormat, pickLang, strings, type Lang } from './messages';
-import { MAX_COPIES, type Bridge, type Copies, type Ctx, type HostMessage, type Prefs, type Removed, type Requirement, type Rotation, type StaleRef } from './protocol';
+import { hostBridge, MAX_COPIES, type Bridge, type Copies, type Ctx, type HostMessage, type Prefs, type Removed, type Requirement, type Rotation, type StaleRef } from './protocol';
 import { describe, jobRef, splitLines, translate, type StatusLine, type StatusSource, type StatusView } from './status';
 
 const BUSY_POLL_MS = 1000;
@@ -25,7 +25,7 @@ export interface OrganizerOptions {
  * All state of the panel. The plugin (Python) owns the job; the page only shows its state and sends requests,
  * so a closed, reloaded or second page (Organizer tab and dock) always agrees with it.
  */
-export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) {
+export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions = {}) {
   const now = options.now ?? Date.now;
   const navLang = options.navigatorLanguage ?? (typeof navigator !== 'undefined' ? navigator.language : null);
 
@@ -36,7 +36,10 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     stale: '',
     staleRef: null as StaleRef | null,
     status: null as StatusSource | null,
-    offline: false,
+    offline: !bridge,
+    bridgeMissing: !bridge,
+    launchMissing: false,
+    selection: '',
     offlineAt: 0, // when the plugin went silent: the offline banner's identity, so a new silence shows it again
     retrying: false,
     busy: false,
@@ -50,16 +53,22 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     rotation: 'auto' as Rotation,
     copies: null as number | null, // Fill's copy limit; empty: as many as fit
     spacingInvalid: false,
+    pasteError: false,
     validation: false, // a local input error: shown over whatever the plugin says, until the input changes
     focus: null as { id: FocusId; seq: number } | null,
     requirements: [] as Requirement[], // from the plugin; empty until the first sync
     saved: null as Copies | null, // the arranged copies in the plugin's folder; null until the plugin knows
+    savedUnavailable: false,
+    recovery: '',
     rechecking: false,
   });
 
   // Plain bookkeeping that never needs to redraw anything.
   let job: string | null = null;
   let done: string | null = null;
+  let pending: { request: string; at: number } | null = null;
+  const cancelOnStart = new Set<string>();
+  let lastSeq = -1;
   /** Arrange or Fill failed to start: Python still holds the previous job, so its polls must not replace the failure. */
   let startFailed = false;
   let last = now();
@@ -74,7 +83,7 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
   const t = (key: string, args?: Record<string, unknown>) => translate(lang.value, key, args);
   const ref = (m: { stem?: string | null; plate?: number }) => jobRef(lang.value, m);
 
-  const loading = computed(() => state.ctx == null && !state.context);
+  const loading = computed(() => (!state.ctx && !state.context) || (!!state.ctx?.plate && !state.selection));
   /** The project could not be read: one sentence in the page language. What the host said is `ctxDetail`, shown on request. */
   const ctxProblem = computed(() => (state.ctx && state.ctx.problem ? s.value.ctxProblem : ''));
   const ctxDetail = computed(() => state.ctx?.problem ?? '');
@@ -164,7 +173,7 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     return {
       file,
       name: m ? m.stem || s.value.untitledProject : file,
-      meta: [m ? s.value.resWhat[m.action ?? 'arrange']({ plate: m.plate as number }) : '', time].filter(Boolean).join(' · '),
+      meta: [m ? s.value.resWhat[m.action === 'fill' && m.added ? 'fill' : 'arrange']({ plate: m.plate as number }) : '', time].filter(Boolean).join(' · '),
       open: m?.open ?? null,
     };
   });
@@ -198,15 +207,20 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
   }
 
   function onMessage(m: HostMessage) {
-    if (!alive) return;
+    if (!alive || (m.seq != null && m.seq <= lastSeq)) return;
+    if (m.seq != null) lastSeq = m.seq;
     last = now();
+    state.bridgeMissing = false;
     if (state.offline || state.retrying) {
       state.offline = false;
       state.retrying = false;
     }
     if (m.lang) state.hostLang = m.lang;
     if ('context' in m) state.context = m.context || '';
-    if (m.ctx) state.ctx = m.ctx;
+    if (m.ctx) {
+      state.ctx = m.ctx;
+      state.selection = m.selection ?? '';
+    }
     if (m.requirements) {
       // Check again: the plugin answers "unknown" while it retries. What was missing stays on screen (and Arrange and Fill
       // stay off) until it knows, so the page does not flash "all fine" in between.
@@ -215,22 +229,34 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.rechecking = retrying;
     }
     if (m.prefs && !prefsApplied && !state.busy) applyPrefs(m.prefs);
-    if ('copies' in m) state.saved = m.copies ?? null;
+    if ('copies' in m) {
+      state.saved = m.copies ?? null;
+      state.savedUnavailable = m.copies === null;
+    }
     if (m.removed) copiesRemoved(m.removed);
-    // Arrange or Fill was just pressed: a sync about the same (or no) job, with nothing running, answers a poll sent
-    // before it (the reply to the request is its start, a start_failed or, with a run already going, a busy sync).
-    // It must not end "Starting…" or drop a Cancel pressed meanwhile.
-    // After a failed start the same holds: those syncs still carry the previous job's snapshot (often a success).
-    if (m.sync && !m.start && !m.busy && (m.job ?? null) === job && (state.status?.kind === 'starting' || startFailed)) return;
+    // A poll can acknowledge a click whose start message was lost. A delayed reply about the
+    // previous idle job cannot acknowledge it or bring back a result hidden by a failed start.
     const wasStarting = state.status?.kind === 'starting';
-    if (m.sync || m.start) {
-      startFailed = false; // another job, a running one or a new start: the failure is no longer the latest word
-      // Cancel pressed before the plugin named the new job: send it now that the id is known.
-      const cancelNew = !!m.start && state.cancelling && state.status?.kind === 'starting';
-      if (m.job !== job && !cancelNew) state.cancelling = false;
+    const matches = !!m.request && pending?.request === m.request;
+    const acknowledged = !!m.job && !!m.request && (matches || cancelOnStart.has(m.request));
+    if (m.sync && !m.start && !m.busy && !matches && (m.job ?? null) === job && (pending || startFailed)) return;
+    if (m.start_error && m.request) {
+      cancelOnStart.delete(m.request);
+      if (pending && !matches) return;
+    }
+    if (matches || m.start || m.busy || m.start_error || m.msg?.code === 'start_failed') {
+      pending = null;
+      state.launchMissing = false;
+    }
+    if (m.sync || m.start || acknowledged) {
+      startFailed = false;
+      if (m.job !== job || wasStarting) state.cancelling = false;
       job = m.job ?? null;
       state.job = job;
-      if (cancelNew && job) bridge.postMessage({ action: 'cancel', job });
+      if (m.request && job && cancelOnStart.delete(m.request) && m.busy) {
+        state.cancelling = true;
+        bridge?.postMessage({ action: 'cancel', job });
+      }
       if (!m.path) {
         state.resultVisible = false;
         state.path = null;
@@ -275,14 +301,14 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
       state.resultVisible = true;
     }
     if ('busy' in m) setBusy(!!m.busy); // after the result is set: focus may land on Open
-    if (m.relay) bridge.postMessage({ action: m.relay as 'finish', job: m.job ?? null });
+    if (m.relay && !state.cancelling) bridge?.postMessage({ action: m.relay as 'finish', job: m.job ?? null });
   }
 
   function run(action: 'arrange' | 'fill') {
-    if (blockedBy.value) return;
+    if (blockedBy.value || !state.ctx?.plate || !state.selection || !bridge) return;
     prefsApplied = true;
     const v = state.spacing;
-    if (v == null || !Number.isFinite(v) || v < 0) {
+    if (state.pasteError || v == null || !Number.isFinite(v) || v < 0) {
       state.validation = true;
       state.spacingInvalid = true;
       requestFocus('spacing');
@@ -290,6 +316,9 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     }
     state.validation = false;
     state.status = { kind: 'starting' };
+    state.launchMissing = false;
+    const request = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    pending = { request, at: now() };
     state.path = null;
     state.stale = '';
     state.staleRef = null;
@@ -298,14 +327,23 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     state.cancelling = false;
     setBusy(true);
     const copies = action === 'fill' && state.copies != null ? { copies: state.copies } : {};
-    bridge.postMessage({ action, spacing: v, rotation: state.rotation, ...copies });
+    bridge.postMessage({ action, request, selection: state.selection, plate: state.ctx.plate, spacing: v, rotation: state.rotation, ...copies });
   }
 
   function setSpacing(value: number | null) {
     prefsApplied = true;
+    if (state.pasteError && value == null) return;
+    state.pasteError = false;
     state.spacing = value;
     state.spacingInvalid = false;
     state.validation = false;
+  }
+
+  function rejectPaste() {
+    prefsApplied = true;
+    state.spacing = null;
+    state.pasteError = state.spacingInvalid = state.validation = true;
+    requestFocus('spacing');
   }
 
   function setRotation(value: Rotation) {
@@ -321,11 +359,18 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
   function cancel() {
     if (!state.busy || state.cancelling) return;
     state.cancelling = true;
-    if (state.status?.kind !== 'starting') bridge.postMessage({ action: 'cancel', job }); // else sent on the start reply
+    if (pending) {
+      cancelOnStart.add(pending.request);
+      poll(); // ask for the matching id now, even if the original start reply was dropped
+    } else bridge?.postMessage({ action: 'cancel', job });
   }
 
   function open() {
-    bridge.postMessage({ action: 'open', job: done });
+    bridge?.postMessage({ action: 'open', job: done });
+  }
+
+  function retryCleanup() {
+    bridge?.postMessage({ action: 'retry_cleanup', job });
   }
 
   /** After the saved copy's Copy path: a toast says whether the clipboard took it (if not, the card shows the path, selected). */
@@ -339,13 +384,20 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     requestFocus('spacing');
   }
 
-  /** After the user confirmed: the plugin removes the copies older than `saved.days` and answers with `removed`. */
-  function removeCopies() {
-    bridge.postMessage({ action: 'remove_copies' });
+  function offerChanged() {
+    showToast({ tone: 'warn', title: s.value.savedChanged, key: 'copies' });
+  }
+
+  function removeCopies(token: string) {
+    if (state.saved?.token === token) bridge?.postMessage({ action: 'remove_copies', token });
+    else offerChanged();
   }
 
   function copiesRemoved(r: Removed) {
-    if (r.failed) showToast({ tone: 'warn', title: s.value.savedFailed({ failed: r.failed }), key: 'copies' });
+    if (r.recovery) state.recovery = r.recovery;
+    if (r.unavailable) showToast({ tone: 'warn', title: s.value.savedUnavailable, key: 'copies' });
+    else if (r.changed) offerChanged();
+    else if (r.failed) showToast({ tone: 'warn', title: s.value.savedFailed({ failed: r.failed }), key: 'copies' });
     else if (r.count) showToast({ tone: 'success', title: s.value.savedRemoved({ count: r.count, bytes: r.bytes }), key: 'copies' });
     else showToast({ tone: 'info', title: s.value.savedNothing, key: 'copies' });
   }
@@ -353,23 +405,43 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
   /** Check again: the plugin retries loading what is missing and answers with a sync. */
   function recheck() {
     state.rechecking = true;
-    bridge.postMessage({ action: 'recheck' });
+    bridge?.postMessage({ action: 'recheck' });
+  }
+
+  // Bridge injection may lag page creation. Reconnect with a read-only handshake, never replay work.
+  function connect() {
+    if (!bridge) {
+      bridge = hostBridge();
+      bridge?.onMessage(onMessage);
+    }
+    bridge?.postMessage({ action: 'hello' });
   }
 
   function retry() {
+    const connected = !!bridge;
     state.retrying = true;
     retryAt = now();
-    bridge.postMessage({ action: 'hello' });
-    bridge.postMessage({ action: 'poll' });
+    if (pending && bridge) return poll(); // hello would finalize a ready job before its queued Cancel
+    connect();
+    if (!bridge) state.retrying = false;
+    else if (connected) poll();
   }
 
-  const poll = () => {
-    if (!document.hidden) bridge.postMessage({ action: 'poll' });
-  };
+  function poll() {
+    if (document.hidden) return;
+    if (!bridge) connect();
+    else bridge.postMessage(pending ? { action: 'poll', request: pending.request } : { action: 'poll' });
+  }
 
   function tick() {
     if (!alive) return;
     options.onTick?.();
+    if (pending && !state.launchMissing && now() - pending.at >= SILENCE_MS) {
+      // Release the form, but keep polling by request. A late ready job might still need Cancel.
+      state.launchMissing = true;
+      state.status = null;
+      setBusy(false);
+    }
     if (!document.hidden && now() - last > SILENCE_MS && now() - retryAt > SILENCE_MS) {
       if (!state.offline) state.offlineAt = now();
       state.offline = true;
@@ -391,7 +463,7 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     options.onTick?.();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', poll);
-    bridge.postMessage({ action: 'hello' });
+    connect();
     timer = setTimeout(tick, 1000);
   }
 
@@ -402,11 +474,11 @@ export function createOrganizer(bridge: Bridge, options: OrganizerOptions = {}) 
     window.removeEventListener('focus', poll);
   }
 
-  bridge.onMessage(onMessage);
+  bridge?.onMessage(onMessage);
 
   return {
     state, lang, s, t, loading, ctxText, ctxProblem, ctxDetail, goLabel, fillLabel, staleText, missing, blockedText, blockedBy, empty, plateText, projectName, statusView, progress, hasCount, percent, countText, jobView, result,
-    run, setSpacing, setRotation, setCopies, cancel, open, pathCopied, again, recheck, removeCopies, retry, start, stop, onMessage,
+    run, poll, rejectPaste, retryCleanup, setSpacing, setRotation, setCopies, cancel, open, pathCopied, again, recheck, removeCopies, offerChanged, retry, start, stop, onMessage,
   };
 }
 

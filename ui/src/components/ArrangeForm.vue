@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
-import InputNumber from 'primevue/inputnumber';
-import Message from 'primevue/message';
-import RadioButton from 'primevue/radiobutton';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
+import InputNumber from '@orca-plugins/ui-foundation/src/ui/InputNumber.vue';
+import Message from '@orca-plugins/ui-foundation/src/ui/Message.vue';
+import RadioButton from '@orca-plugins/ui-foundation/src/ui/RadioButton.vue';
 import { computed } from 'vue';
 import { OuiDetails, OuiDisclosure, OuiHint, OuiIcon, OuiRequirement, OuiRequirementList } from '@orca-plugins/ui-foundation/src/components';
 import { arrange, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
@@ -11,10 +11,10 @@ import { MAX_COPIES, type Rotation } from '../protocol';
 import { useOrganizer } from '../useOrganizer';
 import SavedCopies from './SavedCopies.vue';
 
-const { s, lang, state, goLabel, fillLabel, blockedBy, run, recheck, setSpacing, setRotation, setCopies } = useOrganizer();
+const { s, lang, state, goLabel, fillLabel, blockedBy, blockedText, ctxProblem, run, recheck, setSpacing, rejectPaste, setRotation, setCopies } = useOrganizer();
 
 const locale = computed(() => localeOf(lang.value));
-// PrimeVue takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
+// InputNumber takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
 // A point is always a decimal in a spacing, so a typed '.' becomes the locale's sign and a pasted "2.5" is read as 2.5.
 // A lone separator is a decimal in every language: "1,5" pasted in English is 1.5, not 15.
 const decimal = computed(() => new Intl.NumberFormat(locale.value).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.');
@@ -24,26 +24,51 @@ function onSpacingKey(event: KeyboardEvent) {
   event.stopPropagation();
   event.target?.dispatchEvent(new KeyboardEvent('keypress', { key: decimal.value, bubbles: true, cancelable: true }));
 }
+// Accept the whole value. A single comma or point is always decimal. With grouping,
+// both delimiters must match the locale, and each group after the first has three digits.
+function parseSpacing(text: string): number {
+  if (/^(?:\d+|\d*[.,]\d{1,3})$/.test(text)) return Number(text.replace(',', '.'));
+  const parts = new Intl.NumberFormat(locale.value).formatToParts(12345.6);
+  const group = parts.find((part) => part.type === 'group')?.value;
+  if (!group) return NaN;
+  const [whole, fraction, extra] = text.split(decimal.value);
+  if (extra !== undefined || (fraction !== undefined && !/^\d{1,3}$/.test(fraction))) return NaN;
+  const groups = whole.split(group.trim() ? group : /[ \u00a0\u202f]/);
+  if (groups.length < 2 || !/^\d{1,3}$/.test(groups[0]) || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return NaN;
+  return Number(groups.join('') + (fraction ? '.' + fraction : ''));
+}
 function onSpacingPaste(event: ClipboardEvent) {
-  const text = (event.clipboardData?.getData('text') ?? '').replace(/mm/i, '').trim();
-  const value = /^\d*[.,]\d+$|^\d+[.,]?$/.test(text) ? Number(text.replace(',', '.')) : Number(text.split(decimal.value).map((part) => part.replace(/\D/g, '')).join('.'));
-  if (!/[.,]/.test(text) || text.includes('-') || !Number.isFinite(value)) return; // integers and negatives: PrimeVue's own paste
   event.preventDefault();
   event.stopPropagation();
-  setSpacing(value);
+  const text = (event.clipboardData?.getData('text') ?? '').trim().replace(/\s*mm$/i, '');
+  const value = parseSpacing(text);
+  // InputNumber reads the DOM input on blur, which may happen before Vue updates the model.
+  if (event.target instanceof HTMLInputElement) {
+    event.target.value = Number.isFinite(value) ? value.toLocaleString(locale.value) + ' mm' : '';
+  }
+  if (Number.isFinite(value)) setSpacing(value);
+  else rejectPaste();
 }
+
 const rotations = computed<{ value: Rotation; label: string }[]>(() => [
   { value: 'auto', label: s.value.optAuto },
   { value: 'right', label: s.value.optRight },
   { value: 'keep', label: s.value.optKeep },
 ]);
-// PrimeVue puts the id on the real input; aria-describedby has to be added there.
+// InputNumber puts the id on the real input; aria-describedby has to be added there.
 const spacingPt = computed(() => ({
   pcInputText: { root: { 'aria-describedby': state.validation ? 'spacing-error spacing-help' : 'spacing-help' } },
 }));
 // A disabled action points at the one sentence that says why (a run in progress, no answer from the plugin, no project,
 // nothing to arrange, a missing requirement: store `blockedBy`), after its own description.
-const describedBy = (id: string) => [id, blockedBy.value].filter(Boolean).join(' ');
+// Dismissible notices can disappear while their reason still applies.
+const reason = computed(() => {
+  if (blockedBy.value === 'req-hint') return blockedText.value;
+  if (blockedBy.value === 'context-problem') return ctxProblem.value;
+  if (blockedBy.value === 'offline') return s.value.offline;
+  return '';
+});
+const describedBy = (id: string) => [id, reason.value ? blockedBy.value + '-reason' : blockedBy.value].filter(Boolean).join(' ');
 const off = computed(() => !!blockedBy.value);
 // What Arrange and Fill need and could not be loaded. While everything is there the page says nothing about it.
 const missingReqs = computed(() => state.requirements.filter((r) => r.status === 'missing'));
@@ -70,9 +95,10 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
         fluid
         @update:model-value="setSpacing"
       />
-      <Message v-if="state.validation" id="spacing-error" severity="error" :closable="false">{{ s.spacingErr }}</Message>
+      <Message v-if="state.validation" id="spacing-error" severity="error" :closable="false">{{ state.pasteError ? s.spacingPasteErr : s.spacingErr }}</Message>
     </div>
 
+    <span v-if="reason" :id="blockedBy + '-reason'" class="oui-sr">{{ reason }}</span>
     <div class="actions">
       <Button id="go" :label="goLabel" :disabled="off" :aria-describedby="describedBy('go-help')" :title="s.goHelp" @click="run('arrange')">
         <template #icon><OuiIcon :icon="arrange" :size="14" /></template>
@@ -160,12 +186,24 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 /* The two things the page is for: larger than an ordinary control. */
 /* A label that does not fit (200 % zoom in the dock) wraps between words: the name of an action is never cut. */
 /* 14 px sits between the foundation's text-md (13) and text-lg (15); 15 px cuts "Preencher a placa" at 200 % zoom in the dock. */
-.actions > .p-button { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
+.actions > .oui-btn { min-height: calc(var(--oui-control) + var(--oui-s2)); font-size: 14px; white-space: normal; }
 /* A word longer than the button (Russian «Расставить» at 200 % zoom in the dock) is hyphenated by the page's language. */
-.actions :deep(.p-button-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-/* The meta beside the title, not pushed to the far edge, and cut rather than wrapped (200 % zoom in the dock). */
-.more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions :deep(.oui-btn-label) { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+/* Keep the full Advanced and saved-copy summaries beside the title when they fit. */
+.more :deep(.oui-disclosure-head) { flex-wrap: wrap; row-gap: 0; }
+.more :deep(.oui-disclosure-meta) { flex: 0 1 auto; margin-inline-start: 0; overflow-wrap: anywhere; }
 .more :deep(.oui-disclosure-title) { flex: 0 1 auto; hyphens: auto; }
+/* Chrome otherwise drops the closed disclosure's help from aria-describedby when a second reason is present. */
+#help:not([open])::details-content { display: none; }
+/* Use the panel's available width, which excludes the dock scrollbar. */
+#adv :deep(.oui-hint-bubble) { max-width: min(300px, 100cqi); overflow-wrap: anywhere; }
+@container oui-page (max-width: 180px) {
+  .more :deep(.oui-disclosure-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .more :deep(.oui-disclosure-meta) { grid-column: 1 / -1; }
+  .more :deep(.oui-disclosure-body) { padding-inline-start: 0; }
+  .actions > .oui-btn { padding-inline: var(--oui-s1); }
+  .actions :deep(.oui-icon) { display: none; }
+}
 .more + .more { margin-top: calc(-1 * var(--oui-s2)); }
 .more-body { display: grid; gap: var(--oui-s3); }
 .rotation { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -181,6 +219,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 .reqs :deep(:is(.oui-req, .oui-reqs-foot)) { padding-inline: 0; }
 .req { display: grid; gap: calc(var(--oui-s1) / 2); min-width: 0; padding-bottom: var(--oui-s2); }
 .req :deep(.oui-req) { padding-bottom: 0; }
+.req :deep(.oui-req-side) { max-width: 100%; }
 .fix { padding-block: var(--oui-s2); }
 /* Read as a caution, not as fine print: the warning mark, and the text at full strength. */
 .foot { display: flex; align-items: flex-start; gap: var(--oui-s1); font-size: var(--oui-text-sm); }

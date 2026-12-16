@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { OuiAppBar, OuiIcon, OuiStatus } from '@orca-plugins/ui-foundation/src/components';
 import { arrange } from '@orca-plugins/ui-foundation/src/icons';
 import { useOrganizer } from '../useOrganizer';
@@ -15,7 +15,7 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
     </template>
     <template #status>
       <!-- One state for the page: no answer, reading or an unreadable project as a chip; else the project and the plate the
-           buttons act on. The dock shows only the chip: its buttons name the plate, and the bar stays one line. The object
+           buttons act on. The narrow dock shows only the chip: its buttons name the plate. The object
            count is the whole project's (the host does not say what is on a plate), so it is in the tooltip, not beside the plate. -->
       <span id="context" class="context oui-truncate" :title="loading ? s.loadingLabel : ctxText" :aria-busy="loading">
         <OuiStatus v-if="state.offline" state="offline" :label="s.statusOffline" />
@@ -27,7 +27,7 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
         <OuiStatus v-else-if="ctxProblem" state="warn" :label="s.statusProblem" />
         <template v-else-if="plateText">
           <span class="oui-sr">{{ ctxText }}</span>
-          <span class="context-where" aria-hidden="true"><strong class="context-name">{{ projectName }}</strong> · {{ plateText }}</span>
+          <span class="context-where" aria-hidden="true"><strong class="context-name oui-truncate">{{ projectName }}</strong> · {{ plateText }}</span>
         </template>
         <template v-else>{{ ctxText }}</template>
       </span>
@@ -45,20 +45,31 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
 <style>
 .context { display: block; }
 .context > .oui-status { vertical-align: middle; }
+/* Keep the plate whole. Only an arbitrary project name can elide, with the full context above. */
+.context-where { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: var(--oui-s1); }
 .context-name { font-weight: 650; color: var(--oui-text); }
 @container oui-appbar (max-width: 520px) {
   .context-where { display: none; }
 }
 /* Icon only: the name is its aria-label and tooltip. */
-#again .p-button-label { display: none; }
 #again { padding-inline: 0; }
-@container oui-appbar (min-width: 621px) {
+/* The bar spans the page including its two 12 px gutters. Match the form's 621 px content breakpoint. */
+@container oui-appbar (min-width: 645px) {
   .oui-appbar-actions:has(> #again) { display: none; }
 }
-/* Dock: the plate gives way (it is cut with an ellipsis) so the way back stays on the bar's one line. */
-@container oui-appbar (max-width: 620px) {
+/* Dock: leave room for the way back. */
+@container oui-appbar (max-width: 644px) {
   .oui-appbar-row:has(#again) { gap: 0 var(--oui-s2); }
   .oui-appbar-row:has(#again) > .oui-spacer { display: none; }
   .oui-appbar-row:has(#again) > .oui-appbar-status { flex: 1 1 0; justify-content: flex-end; }
+}
+/* At 200% the title and New arrangement share the first row. Only a visible status needs a second. */
+@container oui-appbar (max-width: 240px) {
+  .oui-appbar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; padding-inline: var(--oui-s2); }
+  .oui-appbar-id, .oui-appbar-row:has(#again) { column-gap: var(--oui-s1); }
+  .oui-appbar-row:has(#again) .oui-appbar-mark, .oui-appbar-row > .oui-spacer { display: none; }
+  .oui-appbar-name { white-space: normal; overflow-wrap: anywhere; }
+  .oui-appbar-actions { grid-area: 1 / 2; padding-bottom: 0; }
+  .oui-appbar-status { grid-area: 2 / 1 / auto / -1; min-height: 0; justify-content: center; }
 }
 </style>

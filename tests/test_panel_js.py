@@ -1,4 +1,4 @@
-"""The Organizer panel is a Vue 3 + PrimeVue app (ui/) built into one offline HTML page that is embedded in
+"""The Organizer panel is a Vue 3 + Tailwind CSS app (ui/, ui-foundation 6) built into one offline HTML page that is embedded in
 shape_arrange.py as PANEL_HTML. This file checks the three links of that chain:
 
 1. the embedded page is exactly what ui/ builds, and is self-contained (no network, no eval, no sibling files);
@@ -12,7 +12,6 @@ Needs `node`/`npm` and `npm ci` in ui/; without them the test fails rather than 
 
 import ast
 import base64
-import time
 import hashlib
 import json
 import re
@@ -42,6 +41,9 @@ def english_fixtures() -> list[dict]:
                         "text": sa.failure_text(action, label, cause, "d"), "error": True})
         out.append({"msg": {"code": "start_failed", "cause": cause, "detail": "d"},
                     "text": sa.start_failed_text(cause, "d"), "error": True})
+    cause = {"code": "bad_settings", "whole": True, "key": "plater_id"}
+    out.append({"msg": {**ref, "action": "fill", "code": "failed", "cause": cause},
+                "text": sa.failure_text("fill", label, cause, ""), "error": True})
     cause = {"code": "unexpected"}
     out.append({"msg": {**ref, "action": "fill", "code": "failed", "cause": cause, "detail": "boom"},
                 "text": sa.failure_text("fill", label, cause, "boom"), "error": True})
@@ -51,6 +53,8 @@ def english_fixtures() -> list[dict]:
                 "text": sa.save_failed_text(label, "disk full"), "error": True})
     for code, text in (("cancelled", sa.CANCELLED), ("cancelling", "cancelling…"), ("saving", "saving the arranged copy…")):
         out.append({"msg": {**ref, "action": "arrange", "code": code}, "text": f"{label}: {text}"})
+    out.append({"msg": {**ref, "code": "cancelled", "remaining": "/example/arranged.tmp"},
+                "text": f"{label}: {sa.CANCEL_REMAINS} /example/arranged.tmp"})
     out.append({"msg": {"stem": None, "plate": 1, "action": "arrange", "code": "cancelled"},
                 "text": f"untitled, plate 1: {sa.CANCELLED}"})
     out.append({"msg": None, "text": "unused", "stale": f"The run below is for {label}, not the current selection.",
@@ -125,12 +129,14 @@ def test_embedded_page_is_offline_and_needs_no_unsafe_eval():
     html = sa.PANEL_HTML
     assert not re.search(r"<script[^>]*\ssrc=", html), "external script"
     assert not re.search(r"<link[^>]*\shref=", html), "external stylesheet or preload"
-    # A bare "@import" is in PrimeVue 5's CSS sanitizer regex; only a real import names a url( or a quoted path.
+    # Only a real import names a url( or a quoted path.
     assert not re.search(r"@import\s*(?:url\(|[\"'])|url\(\s*[\"']?(?!data:)", html), "external CSS resource"
     assert not re.search(r"<iframe|<object|<embed", html, re.I)
     assert not re.search(r"\beval\(|new Function|\bFunction\(", html), "needs unsafe-eval: templates must be compiled ahead of time"
     assert not re.search(r"\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts", html), "the page only talks to the host bridge"
-    urls = set(re.findall(r"https?://[^\s\"'`)<>]+", html))
+    # Tailwind CSS's MIT licence comment names its site: a comment, never loaded. Only that exact comment is set aside.
+    code = re.sub(r"/\*! tailwindcss v[\d.]+ \| MIT License \| https://tailwindcss\.com \*/", "", html)
+    urls = set(re.findall(r"https?://[^\s\"'`)<>]+", code))
     # XML namespaces and a Vue error-doc string, never loaded
     allowed = ("http://www.w3.org/", "https://vuejs.org/error-reference")
     assert all(u.startswith(allowed) for u in urls), urls
@@ -150,14 +156,19 @@ def test_expanded_details_grow_with_the_page():
 
 def test_shipped_file_carries_the_bundled_licence_notices():
     # The release uploads this very file; the page in it bundles Manrope (SIL OFL 1.1) and Lucide icons (ISC),
-    # whose notices must travel with every copy, and Vue and PrimeVue.
+    # whose notices must travel with every copy, and Vue, Reka UI, Tailwind CSS, clsx, tailwind-merge, Floating UI,
+    # VueUse, TanStack Virtual, aria-hidden and ohash.
     shipped = Path(sa.__file__).read_text(encoding="utf-8")
     block = shipped[shipped.index("# >>> PANEL_HTML"):shipped.index("# <<< PANEL_HTML")]
     assert "SIL Open Font License, Version 1.1" in block and "Copyright 2018 The Manrope Project Authors" in block
     assert "Copyright (c) 2026 Lucide Icons and Contributors" in block and "ISC License" in block
-    assert "# ---- Vue " in block and "# ---- PrimeVue " in block and "# ---- PrimeUIX " in block
-    for name in ("Lucide", "Manrope", "PrimeUIX", "PrimeVue", "Vue"):  # verbatim, line by line
-        text = (UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "licenses" / f"{name}.txt").read_text(encoding="utf-8").rstrip()
+    names = ("AriaHidden", "Clsx", "FloatingUI", "Lucide", "Manrope", "Ohash", "RekaUI", "TailwindCSS", "TailwindMerge",
+             "TanStackVirtual", "Vue", "VueUse")
+    licenses = UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "licenses"
+    assert tuple(sorted(p.stem for p in licenses.glob("*.txt"))) == names, "the foundation's notices changed"
+    assert tuple(re.findall(r"^# ---- (\S+) ", block, re.M)) == names
+    for name in names:  # verbatim, line by line
+        text = (licenses / f"{name}.txt").read_text(encoding="utf-8").rstrip()
         assert "\n".join(("# " + l) if l else "#" for l in text.splitlines()) in block, name
 
 
@@ -179,10 +190,7 @@ def test_vue_component_tests_pass():
     print(re.sub(r"\x1b\[[0-9;]*m", "", r.stdout).strip().splitlines()[-4:])
 
 
-# PrimeVue 5 checks the embedded PrimeUI key offline against the clock: once it expires (plus 30 days grace), every
-# installed copy of the page shows a red "Invalid PrimeUI License" banner. The key comes from ui-foundation; this gate
-# fails the plugin's build while there is still time to renew it there, take the new foundation and release.
-KEY_MIN_DAYS_LEFT = 90  # the same window as ui-foundation's scripts/license-check.mjs
+# The foundation 6 has no PrimeVue: no PrimeUI licence key (and so no expiry) may ride along in the page.
 KEY_RE = re.compile(r"(eyJ[A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+")
 
 
@@ -200,13 +208,11 @@ def primeui_keys(html: str) -> list[dict]:
     return found
 
 
-def test_embedded_primeui_key_has_time_left():
-    keys = primeui_keys(sa.PANEL_HTML)
-    assert keys, "no PrimeUI key in the page: PrimeVue would show its licence banner"
-    days = min((k["exp"] - time.time()) / 86400 for k in keys)
-    assert days >= KEY_MIN_DAYS_LEFT, (
-        f"the PrimeUI key expires in {days:.0f} days: renew it in ui-foundation (src/license.ts), release the "
-        "foundation, update the pin here and rebuild")
+def test_embedded_page_carries_nothing_of_primevue():
+    html = sa.PANEL_HTML
+    assert primeui_keys(html) == [], "a PrimeUI key is in the page"
+    for gone in ("PrimeVue", "primevue", "@primeuix", "p-license-host"):
+        assert gone not in html, gone
 
 
 def test_key_gate_catches_one():
@@ -229,7 +235,7 @@ if __name__ == "__main__":
         sys.exit(0)
     test_english_fixtures_are_current()
     test_page_version_is_the_plugin_version()
-    test_embedded_primeui_key_has_time_left()
+    test_embedded_page_carries_nothing_of_primevue()
     test_key_gate_catches_one()
     test_embedded_page_is_the_built_page()
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()

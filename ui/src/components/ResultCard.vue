@@ -49,7 +49,7 @@ const warnings = computed(() => (folded.value ? of('warn') : []));
 </template>
 
 <style scoped>
-.result :deep(.oui-saved-actions > .p-button:first-child) { flex: 1 1 100%; }
+.result :deep(.oui-saved-actions > .oui-btn:first-child) { flex: 1 1 100%; }
 .result :deep(.oui-saved-meta) { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .result :deep(.oui-saved-notes) { padding-top: 0; border-top: 0; color: inherit; font-size: inherit; }
 .outcome { display: grid; gap: calc(var(--oui-s1) / 2); }

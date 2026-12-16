@@ -19,7 +19,14 @@ afterEach(() => {
 
 // A closed toast plays its leave transition: it is gone for the user once it has the leave class.
 const TOAST = '.oui-toast:not(.oui-toast-leave-active)';
-const sync = (extra: Record<string, unknown> = {}) => ({ sync: true, job: null, busy: false, ...extra });
+const sync = (extra: Record<string, unknown> = {}) => ({ sync: true, selection: 'selected', job: null, busy: false, ...extra });
+const launch = { request: expect.any(String), plate: 2, selection: 'selected' };
+function takeLaunch() {
+  const [posted] = panel.takeRequests();
+  if (posted?.action !== 'arrange' && posted?.action !== 'fill') throw new Error('Expected a launch');
+  expect(posted.request).toBeTruthy();
+  return posted;
+}
 const bar = () => panel.q('#job [role=progressbar]')!;
 const prog = (p: Panel, phase: string, i: number, n: number | null, extra: Record<string, unknown> = {}) =>
   p.deliver({ job: 'j1', busy: true, text: 'EN TEXT', msg: { ...REF, code: 'progress', phase, i, n, count: null, subject: '', ...extra } as never });
@@ -51,6 +58,20 @@ describe('loading, language and context', () => {
     expect(panel.takeRequests()).toEqual([]);
   });
 
+  it('waits for a complete selection even if a plate label arrived first', async () => {
+    panel = await mountPanel();
+    panel.take();
+    await panel.deliver({ sync: true, ctx: CTX });
+    for (const action of ['go', 'fill']) {
+      const button = panel.q<HTMLButtonElement>('#' + action)!;
+      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('aria-describedby')).toContain('context');
+    }
+    expect(panel.takeRequests()).toEqual([]);
+    await panel.deliver(sync({ ctx: CTX }));
+    expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
+  });
+
   it('shows the plate in the buttons, the project in the context and the empty-project hint', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ context: 'x', ctx: { plate: 2, objects: 0, name: 'P', problem: null }, stale: '' }));
@@ -78,6 +99,17 @@ describe('loading, language and context', () => {
     await panel.deliver(sync({ context: 'x', ctx: CTX, stale: '' }));
     expect(panel.q('#empty')).toBeNull();
     expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
+  });
+
+  it('keeps the full project and plate description when a long name needs an ellipsis', async () => {
+    panel = await mountPanel();
+    const name = 'Łódź <A&B> ' + 'x'.repeat(256);
+    await panel.deliver(sync({ lang: 'pl_PL', ctx: { ...CTX, name } }));
+    const full = name + ' · wybrana płyta 2 · 3 obiekty w projekcie';
+    expect(panel.q('#context')!.title).toBe(full);
+    expect(panel.text('#context .oui-sr')).toBe(full);
+    expect(panel.text('#context [aria-hidden="true"]')).toBe(name + ' · Płyta 2');
+    expect(panel.text('#context .context-name')).toBe(name);
   });
 
   it('host language wins, pt_BR and pt-BR both work, unsupported falls back to English (X04)', async () => {
@@ -123,7 +155,7 @@ describe('loading, language and context', () => {
     expect(panel.text('#go')).toContain('Arrange current plate');
     for (const id of ['go', 'fill']) {
       expect(panel.q<HTMLButtonElement>('#' + id)!.disabled, id).toBe(true);
-      expect(panel.q('#' + id)!.getAttribute('aria-describedby')).toBe(id + '-help context-problem');
+      expect(panel.q('#' + id)!.getAttribute('aria-describedby')).toBe(id + '-help context-problem-reason');
     }
     await panel.deliver(sync({ ctx: CTX }));
     expect(panel.q('.context-problem')).toBeNull();
@@ -174,10 +206,10 @@ describe('spacing validation', () => {
     await panel.typeSpacing('2,5');
     panel.q('#go')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: 2.5, rotation: 'auto' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2.5, rotation: 'auto' }]);
   });
 
-  // Key by key, as a keyboard does: PrimeVue reads keypress, not input.
+  // Key by key, as a keyboard does: InputNumber reads keypress, not input.
   async function keys(text: string) {
     const input = panel.q<HTMLInputElement>('#spacing')!;
     input.focus();
@@ -188,18 +220,53 @@ describe('spacing validation', () => {
       const event = new KeyboardEvent('keypress', { key, bubbles: true, cancelable: true });
       if (input.dispatchEvent(event)) input.setRangeText(key, input.selectionStart!, input.selectionEnd!, 'end');
     }
-    input.dispatchEvent(new Event('blur')); // PrimeVue commits the value on blur
+    input.dispatchEvent(new Event('blur')); // InputNumber commits the value on blur
     await panel.flush();
   }
-  async function paste(text: string) {
+  async function paste(text: string, blur = false) {
     const input = panel.q<HTMLInputElement>('#spacing')!;
     input.focus();
     input.select();
     const event = new Event('paste', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
     input.dispatchEvent(event);
+    if (blur) input.blur();
     await panel.flush();
   }
+
+  it.each(['en', 'pt-BR', 'de'])('accepts a corrected %s paste followed by blur in the same event loop turn', async (language) => {
+    panel = await mountPanel({ language });
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.take();
+    await paste('1.5 x 3', true);
+    await paste('2.50 mm', true);
+    panel.q('#fill')!.click();
+    expect(takeLaunch().spacing).toBe(2.5);
+  });
+
+  it.each(['1,2,3', '1.5 x 3', '2.5 in', 'mm 2', '2mm2', '1,23.4', '1e3', '-1', '1.2345', '5..2'])('blocks invalid spacing paste %s through blur and submission', async (text) => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.take();
+    await paste(text);
+    panel.q<HTMLInputElement>('#spacing')!.blur();
+    await panel.flush();
+    expect(panel.text('#spacing-error')).toMatch(/millimetres/);
+    for (const selector of ['#go', '#fill']) panel.q(selector)!.click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([]);
+    expect(panel.q('#spacing')!.getAttribute('aria-invalid')).toBe('true');
+    await paste('2.50 mm');
+    panel.q('#go')!.click();
+    expect(takeLaunch().spacing).toBe(2.5);
+  });
+
+  it.each([['de', '1.234,5 mm'], ['pt-BR', '1.234,5'], ['pl', '1\u00a0234,5'], ['ru', '1 234,5']])('accepts complete grouped numbers for %s', async (language, text) => {
+    panel = await mountPanel({ language });
+    await panel.deliver(sync({ ctx: CTX }));
+    await paste(text);
+    expect(panel.organizer.state.spacing).toBe(1234.5);
+  });
 
   it.each(['de', 'es', 'pt-BR', 'pl', 'ru', 'en'])('%s: a point is a decimal, typed or pasted', async (language) => {
     panel = await mountPanel({ language });
@@ -247,11 +314,12 @@ describe('a run', () => {
     panel.q<HTMLButtonElement>('#fill')!.focus();
     panel.q('#fill')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'fill', spacing: 3, rotation: 'keep' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'fill', spacing: 3, rotation: 'keep' }]);
     for (const id of ['#go', '#fill', '#spacing']) expect(panel.q<HTMLButtonElement>(id)!.disabled, id).toBe(true);
     expect(panel.q('#cancel')).not.toBeNull();
     expect(panel.q('#job [role=progressbar]')).not.toBeNull();
     expect(panel.text('#job .oui-status')).toBe('Starting…');
+    expect(panel.q('#status.oui-sr :is(button,input,a,[tabindex])')).toBeNull();
     expect(panel.q('#status')!.classList.contains('oui-sr')).toBe(true); // the job card shows it; the sentence stays for screen readers
     expect(document.activeElement).toBe(panel.q('#cancel'));
     expect(panel.q('#status')!.getAttribute('aria-busy')).toBe('true');
@@ -268,8 +336,8 @@ describe('a run', () => {
     panel = await started();
     panel.q<HTMLButtonElement>('#fill')!.focus();
     panel.q('#fill')!.click();
-    panel.take();
-    await panel.deliver({ job: 'j1', start: true, busy: true, text: 'reading', msg: { stem: 'P', plate: 2, action: 'fill', code: 'reading' }, ctx: CTX });
+    const click = takeLaunch();
+    await panel.deliver({ selection: 'current', request: click.request, job: 'j1', start: true, busy: true, text: 'reading', msg: { stem: 'P', plate: 2, action: 'fill', code: 'reading' }, ctx: CTX });
     expect(panel.status()).toBe('P, plate 2: Reading project…');
     await prog(panel, 'read', 0, null);
     expect(panel.text('.oui-job-figure')).toBe('—'); // no count yet: a dash, not 0
@@ -378,7 +446,7 @@ describe('result', () => {
     expect(panel.text('#open-status')).toBe('OrcaSlicer was asked to open this copy, in a new window unless single-instance mode is on.');
     expect(panel.q('#open-status')!.getAttribute('data-state')).toBe('pending'); // asked, not known to be open: never "ok"
     expect(panel.text('[data-test="saved-open"]')).toBe('Open again');
-    expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(true); // asked: Open is no longer the step to do
+    expect(panel.q('[data-test="saved-open"]')!.classList.contains('oui-btn-secondary')).toBe(true); // asked: Open is no longer the step to do
     expect(panel.q('#result .oui-saved-status #open-status')).not.toBeNull(); // the card's own status line, with its state mark
     panel.q('[data-test="saved-open"]')!.click();
     expect(panel.takeRequests()).toEqual([{ action: 'open', job: 'j1' }]);
@@ -407,7 +475,7 @@ describe('result', () => {
     const result = (open: string) => panel.deliver({ job: 'j1', busy: false, path: '/s/P-arranged.3mf', text: 'x', msg: { ...doneMsg, open, detail: 'boom' } as never });
     await result('later');
     expect(panel.text('[data-test="saved-open"]')).toBe('Open in OrcaSlicer');
-    expect(panel.q('[data-test="saved-open"]')!.classList.contains('p-button-secondary')).toBe(false);
+    expect(panel.q('[data-test="saved-open"]')!.classList.contains('oui-btn-secondary')).toBe(false);
     expect(panel.text('#open-status')).toBe('Finished while the panel was closed. The copy is not open yet.');
     expect(panel.q('[data-test="saved-path"]')).toBeNull();
     await result('dirty');
@@ -438,7 +506,7 @@ describe('result', () => {
       'Kept an estimated prime tower area free, brim included. Its real size is only known after slicing: check it in Orca.',
       'Print sequence is By object: kept 12.5 mm XY clearance between parts. Orca still checks height and print order.',
     ]);
-    expect([...document.querySelectorAll('#result .note')].map((p) => p.textContent)).toEqual(['Rotation was limited to 90° steps.']);
+    expect([...document.querySelectorAll('#result .note')].map((p) => p.textContent)).toEqual(['Parts kept their angle or aligned to the bed axes.']);
     expect(panel.text('#result')).not.toMatch(/as it was when you clicked/);
     expect(panel.q('#status .checks')).toBeNull(); // the live region announces the outcome, not the fine print
     // the banners inside the live region do not announce a second time
@@ -508,7 +576,7 @@ describe('result', () => {
     panel = await finished();
     await panel.deliver({ job: 'j1', busy: false, path: '/s/P-arranged.3mf', text: 'x', lang: 'pt_BR', msg: { ...doneMsg, placed: 3, added: 0, by_object: {}, open: 'later' } });
     expect(panel.status().split('\n')[0]).toBe('3 objetos posicionados.');
-    expect(panel.text('.oui-saved-meta')).toBe('Placa 2 preenchida');
+    expect(panel.text('.oui-saved-meta')).toBe('Placa 2 arrumada');
     expect(panel.text('#open-status')).toBe('Concluído com o painel fechado. A cópia ainda não foi aberta.');
     expect(panel.text('[data-test="saved-open"]')).toBe('Abrir no OrcaSlicer');
     await panel.deliver({ job: 'j1', busy: false, path: '/s/P-arranged.3mf', text: 'x', msg: { ...doneMsg, placed: 1, added: 0, by_object: {}, open: 'asked' } });
@@ -530,7 +598,7 @@ describe('result', () => {
     await panel.flush();
     await panel.flush();
     await panel.flush();
-    expect(panel.text('.oui-toast[data-toast-tone=warn] strong')).toMatch(/The path is selected: press Ctrl\+C/);
+    expect(panel.text('.oui-toast[data-toast-tone=warn] strong')).toBe('Copy failed. Path selected. Press Ctrl+C (⌘C on Mac).');
     expect(panel.q(`${TOAST}[data-toast-tone=success]`), 'a second copy replaces the first toast').toBeNull();
     expect(panel.text('[data-test="saved-path"]')).toBe('/s/P-arranged.3mf'); // it could not be copied: now it is on screen
     const range = getSelection()!.getRangeAt(0); // and the fallback really selected the path element's text
@@ -551,6 +619,7 @@ describe('result', () => {
     panel.q('[data-test="saved-copy"]')!.click();
     await panel.flush();
     const host = panel.q('.oui-toasts')!;
+    expect(host.getAttribute('data-position')).toBe('bottom-left');
     expect(host.getAttribute('aria-label')).toBe('Notifications');
     expect(host.querySelectorAll('.oui-toast').length).toBe(1);
     expect(panel.q('.oui-toast')!.getAttribute('role')).toBe('status');
@@ -586,6 +655,7 @@ describe('result', () => {
     expect(panel.q('#result .outcome')!.getAttribute('aria-hidden')).toBe('true');
     await panel.deliver(sync({ ...keep, msg: { ...doneMsg, unplaced: ['Part A'] }, ctx: { plate: 1, objects: 1, name: 'Q', problem: null }, stale, stale_ref: { stem: 'P', plate: 2, action: 'arrange' } }));
     expect(panel.text('#result .outcome .oui-status[data-state=warn]')).toBe('Did not fit (moved above the plate): Part A');
+    expect(panel.q('#status.oui-sr :is(button,input,a,[tabindex])')).toBeNull();
     await panel.deliver(sync({ ...keep, lang: 'pt_BR', stale: 'x', stale_ref: { stem: null, plate: 2, action: 'arrange' } }));
     expect(panel.text('#stale strong')).toBe('A execução abaixo é de sem título, placa 2, não da seleção atual.');
     await panel.deliver(sync({ ...keep, lang: 'en_US', stale: '', stale_ref: null }));
@@ -740,7 +810,7 @@ describe('errors (O03, B-27)', () => {
   it('translates failures to start and to save, and shows an older plugin text as it is', async () => {
     panel = await mountPanel();
     await panel.deliver({ text: 'EN', error: true, busy: false, lang: 'pt_BR', msg: { code: 'start_failed', cause: { code: 'bad_rotation' }, detail: 'd' } });
-    expect(panel.status()).toBe('Não foi possível iniciar: A rotação deve ser automática, só passos de 90° ou manter a orientação.\nPróximo passo: Escolha uma das três opções.');
+    expect(panel.status()).toBe('Não foi possível iniciar: A rotação pode manter o ângulo, alinhar aos eixos da mesa ou permitir qualquer ângulo.\nPróximo passo: Escolha uma das três opções.');
     await panel.deliver(sync({ lang: 'en_US', job: 'j2', error: true, text: 'EN', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'save_failed', detail: 'disk full' } }));
     expect(panel.status()).toBe('P, plate 2: could not save the arranged copy.\nNothing was opened; earlier copies are unchanged.\ndisk full');
     expect(panel.text('#status-error strong')).toBe('P, plate 2: could not save the arranged copy.'); // the system's error is not part of the sentence
@@ -851,7 +921,7 @@ describe('cancel', () => {
     panel.q('#cancel')!.click();
     expect(panel.takeRequests()).toEqual([]);
     await panel.deliver({ job: 'j3', text: 'cancelled', busy: false, done: true, msg: { stem: 'P', plate: 2, action: 'arrange', code: 'cancelled' } });
-    expect(panel.status()).toBe('P, plate 2: cancelled. Nothing was written or opened.');
+    expect(panel.status()).toBe('P, plate 2: cancelled. No arranged copy was saved or opened.');
     expect(panel.q('#status .oui-banner[data-tone=neutral]')).not.toBeNull(); // not a success, not an error
     expect(panel.q('.grid')!.getAttribute('data-view')).toBe('form');
     expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
@@ -866,8 +936,9 @@ describe('cancel', () => {
     await panel.flush();
     panel.q('#cancel')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: panel.organizer.state.spacing, rotation: 'auto' }]);
-    await panel.deliver({ job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
+    const click = takeLaunch();
+    expect(click).toEqual({ ...launch, action: 'arrange', spacing: panel.organizer.state.spacing, rotation: 'auto' });
+    await panel.deliver({ request: click.request, job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
     expect(panel.takeRequests()).toEqual([{ action: 'cancel', job: 'j1' }]);
     expect(panel.text('#cancel')).toContain('Cancelling…');
   });
@@ -883,12 +954,12 @@ describe('cancel', () => {
     await panel.flush();
     panel.q('#cancel')!.click();
     await panel.flush();
-    panel.take();
+    const click = takeLaunch();
     // the answer to a poll sent before Arrange: no run yet, the previous result
     await panel.deliver(sync({ ctx: CTX, job: 'j0', busy: false, path: '/s/P-arranged-1.3mf', text: 'old', msg: null }));
     expect(panel.organizer.state.busy).toBe(true);
     expect(panel.organizer.state.status).toEqual({ kind: 'starting' });
-    await panel.deliver({ job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
+    await panel.deliver({ request: click.request, job: 'j1', start: true, busy: true, text: 'r', msg: { stem: 'P', plate: 2, action: 'arrange', code: 'reading' } });
     expect(panel.takeRequests()).toEqual([{ action: 'cancel', job: 'j1' }]);
   });
 
@@ -903,6 +974,143 @@ describe('cancel', () => {
 });
 
 describe('polling, offline and retry (B-27)', () => {
+  it.each(['arrange', 'fill'] as const)('binds %s to the last selection and recovers from a dropped launch even with idle polls', async (action) => {
+    vi.useFakeTimers();
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, selection: 'one' }));
+    await panel.deliver(sync({ ctx: { ...CTX, plate: 3 }, selection: 'two' }));
+    panel.take();
+    panel.organizer.run(action);
+    const click = takeLaunch();
+    expect(click).toMatchObject({ plate: 3, selection: 'two', action });
+    panel.organizer.cancel();
+    for (let i = 0; i < 30; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await panel.deliver(sync({ ctx: CTX, selection: 'three' }));
+    }
+    expect(panel.organizer.state.busy).toBe(false);
+    expect(panel.organizer.state.cancelling).toBe(false);
+    expect(panel.text('#launch-missing')).toContain('Check saved copies');
+    expect(panel.q<HTMLButtonElement>('#go')!.disabled).toBe(false);
+    expect(panel.takeRequests()).toEqual([]);
+    panel.q('#check-run')!.click();
+    expect(panel.take().map((m) => m.action)).toEqual(['poll']);
+    panel.organizer.run(action);
+    const next = takeLaunch();
+    expect(next.request).not.toBe(click.request);
+    expect(next.selection).toBe('three');
+  });
+
+  it('sends a pending Cancel once on the matching busy poll, never to another job', async () => {
+    vi.useFakeTimers();
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, seq: 1 }));
+    panel.take();
+    panel.organizer.run('fill');
+    const { request } = takeLaunch();
+    panel.organizer.cancel();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(panel.take()).toContainEqual({ action: 'poll', request });
+    await panel.deliver(sync({ job: 'other', busy: true, request: 'other-id', text: 'running', seq: 2 }));
+    expect(panel.takeRequests()).toEqual([]);
+    const ack = { request, job: 'mine', busy: true, text: 'saving', seq: 4 };
+    await panel.deliver(sync(ack));
+    expect(panel.takeRequests()).toEqual([{ action: 'cancel', job: 'mine' }]);
+    await panel.deliver({ ...ack, seq: 3, start: true });
+    await panel.deliver(sync({ ...ack, seq: 5 }));
+    await panel.deliver({ ...ack, seq: 6, relay: 'finish' });
+    expect(panel.takeRequests()).toEqual([]);
+    await panel.deliver({ ...ack, seq: 7, busy: false, done: true, msg: { ...REF, code: 'cancelled' } });
+    await panel.deliver(sync(ack));
+    expect(panel.organizer.state.busy).toBe(false);
+    expect(panel.q('#cancel')).toBeNull();
+  });
+
+  it('keeps a cancelled request on polls after timeout so a late ready job can still be cancelled', async () => {
+    vi.useFakeTimers();
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, seq: 1 }));
+    panel.take();
+    panel.organizer.run('arrange');
+    const { request } = takeLaunch();
+    panel.organizer.cancel();
+    expect(panel.take()).toEqual([{ action: 'poll', request }]);
+    for (let i = 0; i < 14; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await panel.deliver(sync({ ctx: CTX, seq: i + 2 }));
+    }
+    expect(panel.organizer.state.busy).toBe(false);
+    expect(panel.take().pop()).toEqual({ action: 'poll', request });
+    const ack = { job: 'late', busy: true, text: 'saving', request };
+    await panel.deliver(sync({ ...ack, seq: 17 }));
+    await panel.deliver({ ...ack, relay: 'finish', seq: 18 });
+    expect(panel.takeRequests()).toEqual([{ action: 'cancel', job: 'late' }]);
+    expect(panel.q('#launch-missing')).toBeNull();
+  });
+
+  it('retries a silent launch by request without a handshake that could publish before Cancel', async () => {
+    vi.useFakeTimers();
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.take();
+    panel.organizer.run('arrange');
+    const { request } = takeLaunch();
+    panel.organizer.cancel();
+    await vi.advanceTimersByTimeAsync(14_000);
+    panel.take();
+    panel.q('#retry')!.click();
+    expect(panel.take()).toEqual([{ action: 'poll', request }]);
+    await panel.deliver(sync({ job: 'late', request, busy: true, text: 'saving' }));
+    expect(panel.takeRequests()).toEqual([{ action: 'cancel', job: 'late' }]);
+  });
+
+  it('keeps a failed start tied to its request and shows the refreshed selection', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.take();
+    panel.organizer.run('arrange');
+    const { request } = takeLaunch();
+    panel.organizer.cancel();
+    await panel.deliver({ request, start_error: true, busy: false, ctx: { ...CTX, plate: 1 }, selection: 'changed',
+      error: true, text: 'EN', msg: { code: 'start_failed', cause: { code: 'selection_changed' } } });
+    expect(panel.text('#go')).toBe('Arrange plate 1');
+    expect(panel.status()).toContain('selected project or plate changed');
+    expect(panel.takeRequests()).toEqual([]);
+    panel.organizer.run('fill');
+    expect(takeLaunch()).toMatchObject({ selection: 'changed', plate: 1 });
+  });
+
+  it('offers a safe retry for a cancelled job with a remaining temporary file', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, job: 'cancelled', text: 'EN', msg: { ...REF, code: 'cancelled', remaining: '/s/tmp/file.tmp' } }));
+    expect(panel.text('#status')).toContain('/s/tmp/file.tmp');
+    expect(panel.q('#open')).toBeNull();
+    panel.take();
+    panel.q('#retry-cleanup')!.click();
+    expect(panel.takeRequests()).toEqual([{ action: 'retry_cleanup', job: 'cancelled' }]);
+    await panel.deliver(sync({ job: 'cancelled', text: 'EN', msg: { ...REF, code: 'cancelled' } }));
+    expect(panel.q('#retry-cleanup')).toBeNull();
+  });
+
+  it('keeps every action description available after dismissing each blocking notice', async () => {
+    panel = await mountPanel();
+    for (const [notice, context] of [
+      ['req-hint', { ctx: CTX, requirements: [{ id: 'a', name: 'Pillow', status: 'missing' }] }],
+      ['context-problem', { ctx: { ...CTX, problem: 'no plate' }, requirements: [] }],
+    ] as const) {
+      await panel.deliver(sync(context));
+      panel.q<HTMLElement>('#' + notice + ' .oui-banner-close')!.click();
+      await panel.flush();
+      for (const id of ['go', 'fill']) {
+        const button = panel.q<HTMLButtonElement>('#' + id)!;
+        expect(button.disabled).toBe(true);
+        const reasons = button.getAttribute('aria-describedby')!.split(' ');
+        expect(reasons.length).toBeGreaterThan(1);
+        for (const target of reasons) expect(document.getElementById(target)?.textContent, target).toBeTruthy();
+      }
+    }
+  });
+
   it('asks while visible, is silent while hidden, then shows the offline state with a retry', async () => {
     vi.useFakeTimers();
     panel = await mountPanel();
@@ -923,7 +1131,7 @@ describe('polling, offline and retry (B-27)', () => {
     // Nobody is listening: Arrange and Fill are off, point at the banner, and nothing is sent
     for (const id of ['go', 'fill']) {
       expect(panel.q<HTMLButtonElement>('#' + id)!.disabled, id).toBe(true);
-      expect(panel.q('#' + id)!.getAttribute('aria-describedby')).toBe(id + '-help offline');
+      expect(panel.q('#' + id)!.getAttribute('aria-describedby')).toBe(id + '-help offline-reason');
     }
     expect(panel.text('.pane-form')).not.toMatch(/Ready/);
     expect(panel.text('#offline')).not.toMatch(/reload/i); // the host offers no reload API
@@ -988,11 +1196,11 @@ describe('polling, offline and retry (B-27)', () => {
 });
 
 describe('structure and accessibility', () => {
-  it('uses PrimeVue controls and labelled, described fields', async () => {
+  it('uses the foundation controls and labelled, described fields', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
-    expect(document.querySelectorAll('.p-button').length).toBeGreaterThanOrEqual(2);
-    expect(panel.q('.p-inputnumber')).not.toBeNull();
+    expect(document.querySelectorAll('.oui-btn').length).toBeGreaterThanOrEqual(2);
+    expect(panel.q('.oui-inputnumber')).not.toBeNull();
     expect(panel.q('details#adv > summary')).not.toBeNull();
     expect(panel.q('#spacing')!.getAttribute('aria-describedby')).toBe('spacing-help');
     expect(document.querySelector('label[for=spacing]')!.textContent).toBe('Spacing between parts');
@@ -1021,7 +1229,7 @@ describe('structure and accessibility', () => {
     expect(new Set(ids).size, `duplicate ids: ${ids}`).toBe(ids.length);
   });
 
-  it('opens Advanced and changes the rotation with PrimeVue radio buttons', async () => {
+  it('opens Advanced and changes the rotation with the foundation radio buttons', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
     panel.q<HTMLElement>('#adv > summary')!.click();
@@ -1030,34 +1238,34 @@ describe('structure and accessibility', () => {
     // The explanation is behind the (i) beside the legend, not a paragraph under the radios.
     expect(panel.q('#rotation-help')!.closest('.oui-hint-bubble[role=tooltip]')).not.toBeNull();
     expect(panel.q('fieldset .oui-hint-btn')!.getAttribute('aria-label')).toBe('Rotation');
-    expect(panel.text('#rotation-help')).toMatch(/^Any angle tries every rotation/);
+    expect(panel.text('#rotation-help')).toMatch(/^Any angle tries orientations in 1° steps/);
     expect(panel.text('legend')).toBe('Rotation');
     expect(panel.q<HTMLInputElement>('#rotation-auto')!.checked).toBe(true);
-    expect([...document.querySelectorAll('.choice label')].map((l) => l.textContent)).toEqual(['Any angle', '90° steps only', 'Do not rotate']);
+    expect([...document.querySelectorAll('.choice label')].map((l) => l.textContent)).toEqual(['Any angle', 'Keep angle or align to bed axes', 'Do not rotate']);
     panel.q('#rotation-keep')!.click();
     await panel.flush();
     expect(panel.q<HTMLInputElement>('#rotation-keep')!.checked).toBe(true);
     panel.take();
     panel.q('#go')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: 2, rotation: 'keep' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2, rotation: 'keep' }]);
     expect(panel.q<HTMLInputElement>('#rotation-keep')!.disabled).toBe(true); // locked while the run is busy
   });
 
-  it('offers 90° steps as a third rotation option', async () => {
+  it('offers the current angle or alignment to bed axes', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
     panel.q<HTMLElement>('#adv > summary')!.click();
     await panel.flush();
-    expect(document.querySelector('label[for=rotation-right]')!.textContent).toBe('90° steps only');
+    expect(document.querySelector('label[for=rotation-right]')!.textContent).toBe('Keep angle or align to bed axes');
     panel.q('#rotation-right')!.click();
     await panel.flush();
     panel.take();
     panel.q('#go')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: 2, rotation: 'right' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2, rotation: 'right' }]);
     await panel.deliver(sync({ job: 'j1', busy: false, text: 'EN', path: '/s/P.3mf', msg: { ...REF, code: 'done', placed: 2, added: 0, right: true, keep: false } }));
-    expect(panel.status()).toContain('Rotation was limited to 90° steps.');
+    expect(panel.status()).toContain('Parts kept their angle or aligned to the bed axes.');
   });
 
   it('sends a copy limit with Fill only, and none when the field is empty', async () => {
@@ -1070,23 +1278,23 @@ describe('structure and accessibility', () => {
     expect(panel.q('#copies-help')!.closest('.oui-hint-bubble[role=tooltip]')).not.toBeNull();
     expect(panel.q<HTMLInputElement>('#copies')!.value).toBe('');
     expect(panel.q('#copies')!.getAttribute('placeholder')).toBe('Until full'); // empty has a meaning: the field says it
-    expect(panel.q('#copies')!.closest('.p-inputnumber')!.querySelector('.p-inputnumber-button-group, .p-inputnumber-button')).not.toBeNull();
+    expect(panel.q('#copies')!.closest('.oui-inputnumber')!.querySelector('.oui-inputnumber-buttons > .oui-inputnumber-button')).not.toBeNull();
     panel.take();
     panel.q('#fill')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'fill', spacing: 2, rotation: 'auto' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'fill', spacing: 2, rotation: 'auto' }]);
     await panel.deliver({ start: true, job: 'j1', busy: true, text: 'r' }); // the plugin starts the run, which then ends
     await panel.deliver(sync({ job: 'j1', busy: false, text: 'x' }));
     panel.organizer.setCopies(12);
     await panel.flush();
     panel.q('#go')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'arrange', spacing: 2, rotation: 'auto' }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2, rotation: 'auto' }]);
     await panel.deliver({ start: true, job: 'j2', busy: true, text: 'r' }); // the plugin starts the run, which then ends
     await panel.deliver(sync({ job: 'j2', busy: false, text: 'x' }));
     panel.q('#fill')!.click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'fill', spacing: 2, rotation: 'auto', copies: 12 }]);
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'fill', spacing: 2, rotation: 'auto', copies: 12 }]);
     expect(panel.q<HTMLInputElement>('#copies')!.disabled).toBe(true);
   });
 
@@ -1197,7 +1405,50 @@ describe('requirements', () => {
 });
 
 describe('saved copies (ORG-014)', () => {
-  const COPIES = { count: 4, bytes: 1_500_000, old: 2, old_bytes: 300_000, days: 7 };
+  const COPIES = { count: 4, bytes: 1_500_000, old: 2, old_bytes: 300_000, days: 7, token: 'first' };
+
+  it('never confirms a replacement offer with identical totals', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, copies: COPIES }));
+    panel.take();
+    panel.q('#saved-remove')!.click();
+    await panel.flush();
+    await panel.deliver(sync({ ctx: CTX, copies: { ...COPIES, token: 'second' } }));
+    expect(panel.q('[data-dlg=confirm]')).toBeNull(); // the dialog closed with its offer
+    panel.organizer.removeCopies('first'); // a confirmation that still carries the replaced token
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([]);
+    expect(panel.text(TOAST)).toContain('Review');
+    await panel.deliver(sync({ ctx: CTX, copies: { ...COPIES, busy: true, old: 0, token: undefined } }));
+    expect(panel.text('#saved')).toMatch(/other OrcaSlicer windows/);
+    await panel.deliver(sync({ ctx: CTX, copies: null }));
+    expect(panel.text('#saved-unavailable')).toMatch(/Could not check saved copies/);
+  });
+
+  it('asks in a modal dialog that starts on Keep, and Escape keeps the copies', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, copies: COPIES }));
+    panel.take();
+    panel.q('#saved-remove')!.click();
+    await panel.flush();
+    expect(panel.q('[role=dialog]')!.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(panel.q('[data-dlg=cancel]')); // never on the destructive action
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await panel.flush();
+    expect(panel.q('[role=dialog]')).toBeNull();
+    expect(panel.takeRequests()).toEqual([]);
+  });
+
+  it('updates the dialog close label in every language, including a switch back to English', async () => {
+    panel = await mountPanel({ language: 'pt-BR' });
+    await panel.deliver(sync({ ctx: CTX, copies: COPIES }));
+    panel.q('#saved-remove')!.click();
+    await panel.flush();
+    for (const [lang, close] of Object.entries({ pt_BR: 'Fechar', de: 'Schließen', es: 'Cerrar', zh_CN: '关闭', pl: 'Zamknij', ru: 'Закрыть', en_US: 'Close' })) {
+      await panel.deliver(sync({ lang, ctx: CTX, copies: COPIES }));
+      expect(panel.q('[role=dialog] .oui-dialog-header button')?.getAttribute('aria-label'), lang).toBe(close);
+    }
+  });
 
   it('says nothing until the plugin has copies', async () => {
     panel = await mountPanel();
@@ -1207,18 +1458,18 @@ describe('saved copies (ORG-014)', () => {
     expect(panel.q('#saved')).toBeNull();
   });
 
-  it('lists count and size, and removes old copies only after the user confirms', async () => {
+  it('lists count and size, and moves old copies only after the user confirms', async () => {
     panel = await mountPanel();
     await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
     expect(panel.text('#saved .oui-disclosure-title')).toBe('Saved copies');
     expect(panel.text('#saved .oui-disclosure-meta')).toBe('4 copies, 1.5 MB');
     const remove = panel.q<HTMLButtonElement>('#saved-remove')!;
-    expect(remove.textContent!.trim()).toBe('Remove copies older than 7 days (2)');
+    expect(remove.textContent!.trim()).toBe('Move copies older than 7 days (2)');
     panel.take();
     remove.click();
     await panel.flush();
     expect(panel.takeRequests()).toEqual([]); // the click only asks
-    expect(document.body.textContent).toContain("This removes 2 copies older than 7 days (0.3 MB) from the plugin's folder. They cannot be restored.");
+    expect(document.body.textContent).toContain("Move 2 copies older than 7 days (0.3 MB) to a recovery folder in plugin storage? To free up disk space, delete the files there manually.");
     (document.querySelector('[data-dlg="cancel"]') as HTMLButtonElement).click();
     await panel.flush();
     expect(panel.takeRequests()).toEqual([]); // kept
@@ -1226,26 +1477,28 @@ describe('saved copies (ORG-014)', () => {
     await panel.flush();
     (document.querySelector('[data-dlg="confirm"]') as HTMLButtonElement).click();
     await panel.flush();
-    expect(panel.takeRequests()).toEqual([{ action: 'remove_copies' }]);
-    await panel.deliver({ removed: { count: 2, bytes: 300_000, failed: 0 }, copies: { ...COPIES, count: 2, bytes: 1_200_000, old: 0, old_bytes: 0 } });
-    expect(panel.text(`${TOAST}[data-toast-tone=success] strong`)).toBe('Removed 2 copies (0.3 MB).');
+    expect(panel.takeRequests()).toEqual([{ action: 'remove_copies', token: 'first' }]);
+    await panel.deliver({ removed: { count: 2, bytes: 300_000, failed: 0, recovery: '/s/removed-001' }, copies: { ...COPIES, count: 2, bytes: 1_200_000, old: 0, old_bytes: 0 } });
+    expect(panel.text(`${TOAST}[data-toast-tone=success] strong`)).toBe('Moved 2 copies (0.3 MB).');
     expect(panel.q('#saved-remove')).toBeNull();
-    expect(panel.text('#saved-none')).toBe('No copy is older than 7 days.');
+    expect(panel.text('#saved-none')).toBe('No copies older than 7 days are eligible to move.');
+    await panel.deliver(sync({ copies: { ...COPIES, old: 0, count: 0 } }));
+    expect(panel.text('#saved-recovery')).toContain('/s/removed-001');
   });
 
   it('says when a copy could not be removed', async () => {
     panel = await mountPanel();
     await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
     await panel.deliver({ removed: { count: 1, bytes: 100_000, failed: 1 }, copies: { ...COPIES, old: 1 } });
-    expect(panel.text(`${TOAST}[data-toast-tone=warn] strong`)).toBe('1 copy could not be removed. Close it in other programs and try again.');
+    expect(panel.text(`${TOAST}[data-toast-tone=warn] strong`)).toBe('Could not move 1 copy. Close any open copies and try again.');
     await panel.deliver({ removed: { count: 0, bytes: 0, failed: 0 }, copies: COPIES });
-    expect(panel.text(`${TOAST}[data-toast-tone=info] strong`)).toBe('Nothing was removed.');
+    expect(panel.text(`${TOAST}[data-toast-tone=info] strong`)).toBe('Nothing was moved.');
   });
 
   it('is written in the page language', async () => {
     panel = await mountPanel({ language: 'ru-RU' });
     await panel.deliver({ sync: true, ctx: CTX, copies: COPIES });
     expect(panel.text('#saved .oui-disclosure-meta')).toBe('4 копии, 1,5 МБ');
-    expect(panel.text('#saved-remove')).toBe('Удалить копии старше 7 дней (2)');
+    expect(panel.text('#saved-remove')).toBe('Переместить копии старше 7 дней (2)');
   });
 });
