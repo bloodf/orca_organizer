@@ -84,12 +84,13 @@ Os nomes de menu acima são os do OrcaSlicer em inglês.
 |---|---|---|
 | | Balanços | Cada contorno é o modelo 3D inteiro projetado para baixo, então nada é colocado embaixo do balanço de outra peça. |
 | | Borda da mesa e áreas excluídas | O espaçamento também vale para a borda da mesa e para as áreas excluídas da impressora. |
+| | Margem da borda da mesa | *Margem da borda da mesa*, em **Avançado**, deixa uma faixa extra livre ao longo de cada borda da mesa, além do espaçamento, para caber um skirt ou brim (0 a 50 mm, 0 por padrão). O espaçamento continua sendo a folga entre as peças. |
 | | Torre de limpeza | Em mesas multicoloridas com a torre ativada e a posição salva, o Organizer reserva a área estimada da torre, incluindo o brim. |
 | | Impressão por objeto | As peças ficam afastadas pelo menos o raio de folga da extrusora e são arrumadas como fechos convexos, porque é isso que o Orca confere. |
 | | Padrões repetidos | Para cópias da mesma peça, o plugin mede o quanto duas cópias se encaixam, cobre a mesa com esse padrão e encaixa o resto nos vãos. |
 | | Nova tentativa mais fina | Se sobrarem peças, a mesa é tentada mais uma vez em uma grade de 0,25 mm, que deixa formas justas se encaixarem. |
 | | Quantidade do pedido | *Máximo de cópias ao preencher* limita as cópias adicionais. Para obter 12 peças iguais contando a original, informe 11. Deixe em branco para adicionar até 300 cópias. |
-| | Ajustes lembrados | O espaçamento, a rotação e o máximo de cópias da última execução iniciada voltam depois de reiniciar o OrcaSlicer. |
+| | Ajustes lembrados | O espaçamento, a rotação, o máximo de cópias e a margem da borda da última execução iniciada voltam depois de reiniciar o OrcaSlicer. |
 | | Progresso e Cancelar | A execução mostra a fase e a contagem. **Cancelar** interrompe a execução no próximo ponto de verificação. Uma execução cancelada não salva nem abre uma cópia arrumada. Se sobrar um arquivo temporário, o painel mostra o caminho e um botão para tentar removê-lo de novo. |
 | | O resto não muda | Cores, pintura, modificadores, ajustes por objeto e as outras mesas ficam como estão. |
 | | Linha de comando | O núcleo de encaixe também roda em arquivos 3MF fora do OrcaSlicer. Veja [como funciona](docs/how-it-works.md#command-line) (em inglês). |

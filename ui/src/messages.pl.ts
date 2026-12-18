@@ -26,7 +26,7 @@ export function pl(num: Num, _plural: Plural): Strings {
     fillHelp: 'Rozmieszcza oryginały, a następnie dodaje na zmianę do 300 kopii części, które się zmieściły. Pozostałe części są na osobnej liście.',
     busyHint: 'Trwa operacja. Poczekaj na jej zakończenie lub ją anuluj, aby zmienić te ustawienia.',
     adv: 'Zaawansowane',
-    advMeta: 'obrót, kopie',
+    advMeta: 'obrót, kopie, margines',
     help: 'Jak to działa',
     result: 'Wynik',
     nothingYet: 'Nic jeszcze nie rozmieszczono',
@@ -41,6 +41,8 @@ export function pl(num: Num, _plural: Plural): Strings {
     copiesLabel: 'Maksymalna liczba kopii przy wypełnianiu',
     copiesHelp: 'Wypełnianie kończy się po tylu kopiach albo wcześniej, gdy płyta jest pełna. Zostaw puste, aby wypełnić płytę (do 300).',
     copiesEmpty: 'Do pełna',
+    marginLabel: 'Margines od krawędzi stołu',
+    marginHelp: 'Dodatkowe wolne miejsce wzdłuż każdej krawędzi stołu, oprócz odstępu, aby zmieścił się skirt lub brim. 0 mm zachowuje zwykły układ (do 50 mm).',
     optKeep: 'Nie obracaj',
     rotationHelp: 'Dowolny kąt sprawdza ustawienia co 1°. Wyrównanie do osi zachowuje bieżący kąt lub ustawia 0°, 90°, 180° albo 270° względem stołu. Nie obracaj zachowuje bieżący kąt.',
     cancel: 'Anuluj',
@@ -144,6 +146,14 @@ export function pl(num: Num, _plural: Plural): Strings {
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
         'Przy odstępie ' + num(a.spacing) + ' mm na tym stole nie zostaje miejsca.',
         'Wpisz odstęp mniejszy niż ' + num(a.limit) + ' mm i spróbuj ponownie.',
+      ],
+      bad_margin: (a: { max: number }): Cause => [
+        'Margines od krawędzi stołu musi być liczbą od 0 do ' + num(a.max) + ' mm.',
+        'Wpisz margines, np. 5, albo 0, aby go nie stosować, i spróbuj ponownie.',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        'Przy marginesie ' + num(a.margin) + ' mm na tym stole nie zostaje miejsca.',
+        'Wpisz margines mniejszy niż ' + num(a.limit) + ' mm albo mniejszy odstęp i spróbuj ponownie.',
       ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         'Płyta drukuje się „Według obiektu”, a promień prześwitu ekstrudera drukarki wynoszący ' + num(a.clearance) + ' mm nie zostawia miejsca na tym stole.',

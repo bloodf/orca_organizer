@@ -7,11 +7,11 @@ import { computed } from 'vue';
 import { OuiDetails, OuiDisclosure, OuiHint, OuiIcon, OuiRequirement, OuiRequirementList } from '@orca-plugins/ui-foundation/src/components';
 import { arrange, fill, warning } from '@orca-plugins/ui-foundation/src/icons';
 import { localeOf } from '../messages';
-import { MAX_COPIES, type Rotation } from '../protocol';
+import { MAX_COPIES, MAX_MARGIN, type Rotation } from '../protocol';
 import { useOrganizer } from '../useOrganizer';
 import SavedCopies from './SavedCopies.vue';
 
-const { s, lang, state, goLabel, fillLabel, blockedBy, blockedText, ctxProblem, run, recheck, setSpacing, rejectPaste, setRotation, setCopies } = useOrganizer();
+const { s, lang, state, goLabel, fillLabel, blockedBy, blockedText, ctxProblem, run, recheck, setSpacing, rejectPaste, setRotation, setCopies, setMargin } = useOrganizer();
 
 const locale = computed(() => localeOf(lang.value));
 // InputNumber takes only the locale's decimal sign and drops '.' where it groups thousands (de, es, pt-BR): "2.5" became 25.
@@ -136,6 +136,29 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
             show-buttons
             fluid
             @update:model-value="setCopies"
+          />
+        </div>
+        <!-- Spacing is between parts (and from the edge); the margin is extra room along the bed edge for a skirt or brim. -->
+        <div class="oui-field">
+          <div class="labelled">
+            <label for="margin">{{ s.marginLabel }}</label>
+            <OuiHint :label="s.marginLabel"><span id="margin-help">{{ s.marginHelp }}</span></OuiHint>
+          </div>
+          <InputNumber
+            input-id="margin"
+            :model-value="state.margin"
+            :min="0"
+            :max="MAX_MARGIN"
+            :step="1"
+            :min-fraction-digits="0"
+            :max-fraction-digits="1"
+            :locale="locale"
+            suffix=" mm"
+            :disabled="state.busy"
+            :pt="{ pcInputText: { root: { 'aria-describedby': 'margin-help' } } }"
+            show-buttons
+            fluid
+            @update:model-value="setMargin"
           />
         </div>
       </div>

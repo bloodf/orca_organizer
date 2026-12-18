@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue';
 import { showToast } from '@orca-plugins/ui-foundation/src/components/toast';
 import { localeOf, numberFormat, pickLang, strings, type Lang } from './messages';
-import { hostBridge, MAX_COPIES, type Bridge, type Copies, type Ctx, type HostMessage, type Prefs, type Removed, type Requirement, type Rotation, type StaleRef } from './protocol';
+import { hostBridge, MAX_COPIES, MAX_MARGIN, type Bridge, type Copies, type Ctx, type HostMessage, type Prefs, type Removed, type Requirement, type Rotation, type StaleRef } from './protocol';
 import { describe, jobRef, splitLines, translate, type StatusLine, type StatusSource, type StatusView } from './status';
 
 const BUSY_POLL_MS = 1000;
@@ -52,6 +52,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     spacing: 2 as number | null,
     rotation: 'auto' as Rotation,
     copies: null as number | null, // Fill's copy limit; empty: as many as fit
+    margin: 0 as number | null, // mm kept free along the bed edge, on top of the spacing; empty: none
     spacingInvalid: false,
     pasteError: false,
     validation: false, // a local input error: shown over whatever the plugin says, until the input changes
@@ -204,6 +205,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     if (typeof p.spacing === 'number' && Number.isFinite(p.spacing) && p.spacing >= 0) state.spacing = p.spacing;
     if (p.rotation === 'auto' || p.rotation === 'right' || p.rotation === 'keep') state.rotation = p.rotation;
     if (Number.isInteger(p.copies) && p.copies! >= 1 && p.copies! <= MAX_COPIES) state.copies = p.copies!;
+    if (typeof p.margin === 'number' && Number.isFinite(p.margin) && p.margin >= 0 && p.margin <= MAX_MARGIN) state.margin = p.margin;
   }
 
   function onMessage(m: HostMessage) {
@@ -327,7 +329,9 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     state.cancelling = false;
     setBusy(true);
     const copies = action === 'fill' && state.copies != null ? { copies: state.copies } : {};
-    bridge.postMessage({ action, request, selection: state.selection, plate: state.ctx.plate, spacing: v, rotation: state.rotation, ...copies });
+    // Sent only when set: a plugin older than the margin reads the same request as before.
+    const margin = state.margin ? { margin: Math.min(Math.max(state.margin, 0), MAX_MARGIN) } : {};
+    bridge.postMessage({ action, request, selection: state.selection, plate: state.ctx.plate, spacing: v, rotation: state.rotation, ...copies, ...margin });
   }
 
   function setSpacing(value: number | null) {
@@ -354,6 +358,11 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
   function setCopies(value: number | null) {
     prefsApplied = true;
     state.copies = value;
+  }
+
+  function setMargin(value: number | null) {
+    prefsApplied = true;
+    state.margin = value;
   }
 
   function cancel() {
@@ -478,7 +487,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
 
   return {
     state, lang, s, t, loading, ctxText, ctxProblem, ctxDetail, goLabel, fillLabel, staleText, missing, blockedText, blockedBy, empty, plateText, projectName, statusView, progress, hasCount, percent, countText, jobView, result,
-    run, poll, rejectPaste, retryCleanup, setSpacing, setRotation, setCopies, cancel, open, pathCopied, again, recheck, removeCopies, offerChanged, retry, start, stop, onMessage,
+    run, poll, rejectPaste, retryCleanup, setSpacing, setRotation, setCopies, setMargin, cancel, open, pathCopied, again, recheck, removeCopies, offerChanged, retry, start, stop, onMessage,
   };
 }
 

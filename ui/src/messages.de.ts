@@ -16,7 +16,7 @@ export function de(num: Num, plural: Plural): Strings {
     fillHelp: 'Ordnet die Originale an und fügt abwechselnd bis zu 300 Kopien der passenden Teile hinzu. Teile ohne Platz werden separat aufgeführt.',
     busyHint: 'Ein Durchlauf läuft gerade. Warten Sie, bis er fertig ist, oder brechen Sie ihn ab, um diese Einstellungen zu ändern.',
     adv: 'Erweitert',
-    advMeta: 'Drehung, Kopien',
+    advMeta: 'Drehung, Kopien, Randabstand',
     help: 'So funktioniert es',
     result: 'Ergebnis',
     nothingYet: 'Noch nichts angeordnet',
@@ -31,6 +31,8 @@ export function de(num: Num, plural: Plural): Strings {
     copiesLabel: 'Maximale Anzahl Kopien beim Füllen',
     copiesHelp: 'Füllen endet nach dieser Anzahl von Kopien oder früher, wenn die Platte voll ist. Leer lassen, um die Platte zu füllen (höchstens 300).',
     copiesEmpty: 'Bis voll',
+    marginLabel: 'Abstand zum Druckbettrand',
+    marginHelp: 'Zusätzlicher Freiraum entlang jedes Druckbettrands, über den Abstand hinaus, damit Umrandung oder Rand (Brim) passen. 0 mm behält die übliche Anordnung bei (bis 50 mm).',
     optKeep: 'Nicht drehen',
     rotationHelp: 'Beliebiger Winkel prüft Ausrichtungen in 1°-Schritten. Die Ausrichtung an den Bettachsen behält den aktuellen Winkel bei oder nutzt 0°, 90°, 180° oder 270° zum Druckbett. Nicht drehen behält den Winkel bei.',
     cancel: 'Abbrechen',
@@ -134,6 +136,14 @@ export function de(num: Num, plural: Plural): Strings {
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
         'Ein Abstand von ' + num(a.spacing) + ' mm lässt auf diesem Druckbett keinen Platz.',
         'Geben Sie einen Abstand unter ' + num(a.limit) + ' mm ein und versuchen Sie es erneut.',
+      ],
+      bad_margin: (a: { max: number }): Cause => [
+        'Der Abstand zum Druckbettrand muss eine Zahl von 0 bis ' + num(a.max) + ' mm sein.',
+        'Geben Sie einen Wert wie 5 ein, oder 0 für keinen, und versuchen Sie es erneut.',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        'Ein Abstand zum Druckbettrand von ' + num(a.margin) + ' mm lässt auf diesem Druckbett keinen Platz.',
+        'Geben Sie einen Randabstand unter ' + num(a.limit) + ' mm oder einen kleineren Teileabstand ein und versuchen Sie es erneut.',
       ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         'Die Platte wird nach Objekt gedruckt, und der Radius des Extruder-Freiraums des Druckers von ' + num(a.clearance) + ' mm lässt auf diesem Druckbett keinen Platz.',

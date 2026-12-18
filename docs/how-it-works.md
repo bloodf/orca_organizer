@@ -109,11 +109,18 @@ angle and 0°, 90°, 180° and 270° relative to the bed. A part at 30° may
 end up at 90°, a change of 60°. *Do not rotate* keeps the original angle.
 *Any angle* tries more orientations and may fit more parts.
 
+*Bed edge margin* (also under **Advanced**, 0 to 50 mm, 0 by default) keeps
+an extra band free along every edge of the bed, on top of the spacing, so a
+skirt or brim fits. Spacing stays the gap between parts; the margin only
+moves the usable boundary inward. Excluded areas keep their size. A margin
+that leaves no room on the bed stops the run and names the largest value
+that fits. The command line takes it as `--margin 5`.
+
 The tab and dock share one job. Both send the project selection and plate
 shown on the button. If either changed before export, review the refreshed
 selection and click again. The host supplies a path, plate and object count.
 It cannot distinguish two unsaved projects with the same visible state.
-Organizer remembers spacing, rotation and the Fill limit in `settings.json`
+Organizer remembers spacing, rotation, the Fill limit and the margin in `settings.json`
 after export succeeds and the worker starts. A failed start keeps the
 previous settings.
 
@@ -122,6 +129,10 @@ previous settings.
 never opens or publishes this file. If the file is locked, the panel shows
 its path. Close the program using it and choose **Retry file removal**.
 The retry checks that the temporary file still belongs to that job.
+Before and after publication Organizer checks that the copy is still the
+same regular file (not a link) with exactly the bytes it wrote (SHA-256).
+Times and attributes are not compared: antivirus scanners and sync clients
+change them without touching the content.
 Organizer also tries to remove the input snapshot on success or cancellation.
 Failed runs keep their snapshots for diagnosis. When another run starts,
 Organizer keeps up to 10 recent job folders and prunes inactive ones older

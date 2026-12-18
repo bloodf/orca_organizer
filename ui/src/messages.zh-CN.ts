@@ -15,7 +15,7 @@ export function zhCN(num: Num): Strings {
     fillHelp: '先排列原件，再轮流为能放下的零件添加副本，最多添加 300 个。放不下的零件会单独列出。',
     busyHint: '任务正在运行。请等待完成或取消后再更改这些设置。',
     adv: '高级',
-    advMeta: '旋转、副本',
+    advMeta: '旋转、副本、边缘留白',
     help: '工作原理',
     result: '结果',
     nothingYet: '尚未摆放',
@@ -30,6 +30,8 @@ export function zhCN(num: Num): Strings {
     copiesLabel: '铺满时最多添加的副本数',
     copiesHelp: '达到此副本数后停止铺满；盘已满时会提前停止。留空则铺满整个盘（最多 300 个）。',
     copiesEmpty: '直到铺满',
+    marginLabel: '热床边缘留白',
+    marginHelp: '在间距之外，沿热床各边额外保留的空白，用于放置裙边或 Brim。0 mm 保持原有摆放（最多 50 mm）。',
     optKeep: '不旋转',
     rotationHelp: '任意角度会以 1° 为步长尝试不同方向。与坐标轴对齐时会保留原角度，或相对于热床使用 0°、90°、180° 或 270°。不旋转会保留原角度。',
     cancel: '取消',
@@ -109,6 +111,14 @@ export function zhCN(num: Num): Strings {
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
         num(a.spacing) + ' mm 的间距在此热床上放不下任何零件。',
         '请输入小于 ' + num(a.limit) + ' mm 的间距后重试。',
+      ],
+      bad_margin: (a: { max: number }): Cause => [
+        '热床边缘留白必须是 0 到 ' + num(a.max) + ' mm 之间的数字。',
+        '请输入 5 之类的数值（0 表示不留白）后重试。',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        num(a.margin) + ' mm 的边缘留白在此热床上放不下任何零件。',
+        '请输入小于 ' + num(a.limit) + ' mm 的留白，或减小间距后重试。',
       ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         '该盘逐件打印，而打印机的挤出机避让半径为 ' + num(a.clearance) + ' mm，在此热床上放不下任何零件。',

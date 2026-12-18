@@ -1298,6 +1298,54 @@ describe('structure and accessibility', () => {
     expect(panel.q<HTMLInputElement>('#copies')!.disabled).toBe(true);
   });
 
+  it('offers a bed edge margin, apart from the spacing, and sends it only when set', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.q<HTMLElement>('#adv > summary')!.click();
+    await panel.flush();
+    expect(panel.text('#adv .oui-disclosure-meta')).toBe('rotation, copies, edge margin');
+    expect(document.querySelector('label[for=margin]')!.textContent).toBe('Bed edge margin');
+    expect(panel.q('#margin')!.getAttribute('aria-describedby')).toBe('margin-help');
+    expect(panel.text('#margin-help')).toMatch(/on top of the spacing, so a skirt or brim fits/);
+    expect(panel.q('#margin-help')!.closest('.oui-hint-bubble[role=tooltip]')).not.toBeNull();
+    expect(panel.q<HTMLInputElement>('#margin')!.value).toBe('0 mm'); // 0 by default: the layout is unchanged
+    expect(panel.q('#margin')!.getAttribute('aria-valuemax')).toBe('50');
+    panel.take();
+    panel.q('#go')!.click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2, rotation: 'auto' }]); // as before the margin
+    await panel.deliver({ start: true, job: 'j1', busy: true, text: 'r' });
+    expect(panel.q<HTMLInputElement>('#margin')!.disabled).toBe(true);
+    await panel.deliver(sync({ job: 'j1', busy: false, text: 'x' }));
+    panel.organizer.setMargin(7.5);
+    await panel.flush();
+    expect(panel.q<HTMLInputElement>('#margin')!.value).toBe('7.5 mm');
+    panel.q('#fill')!.click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'fill', spacing: 2, rotation: 'auto', margin: 7.5 }]);
+    await panel.deliver({ start: true, job: 'j2', busy: true, text: 'r' });
+    await panel.deliver(sync({ job: 'j2', busy: false, text: 'x' }));
+    panel.organizer.setMargin(null); // an emptied field is no margin
+    await panel.flush();
+    panel.q('#go')!.click();
+    await panel.flush();
+    expect(panel.takeRequests()).toEqual([{ ...launch, action: 'arrange', spacing: 2, rotation: 'auto' }]);
+  });
+
+  it('remembers a valid bed edge margin and ignores an invalid one', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, prefs: { spacing: 2, margin: 12 } }));
+    expect(panel.organizer.state.margin).toBe(12);
+    panel.unmount();
+    for (const margin of [-1, 51, Number.NaN, '5']) {
+      panel = await mountPanel();
+      await panel.deliver(sync({ ctx: CTX, prefs: { spacing: 2, margin: margin as number } }));
+      expect(panel.organizer.state.margin, String(margin)).toBe(0);
+      panel.unmount();
+    }
+    panel = await mountPanel();
+  });
+
   it('opens with the remembered settings once, and never over what the user changed', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX, prefs: { spacing: 3.5, rotation: 'right', copies: 12 } }));

@@ -82,12 +82,13 @@ From a file:
 |---|---|---|
 | | Overhangs | Each footprint is the whole 3D model projected straight down, so nothing is placed under another part's overhang. |
 | | Bed edge and excluded areas | The spacing is also kept from the bed edge and from the printer's excluded areas. |
+| | Bed edge margin | *Bed edge margin* under **Advanced** keeps an extra band free along every bed edge, on top of the spacing, so a skirt or brim fits (0 to 50 mm, 0 by default). Spacing stays the gap between parts. |
 | | Prime tower | On multi-colour plates with the tower enabled and its position saved, Organizer reserves its estimated footprint, including the brim. |
 | | Print by object | Parts stay at least the printer's extruder clearance radius apart, and are arranged as convex hulls, because that is what Orca checks. |
 | | Repeating patterns | For copies of the same part, the plugin finds how tightly two copies nest, tiles the bed with that pattern and fits the rest into the gaps. |
 | | Finer retry | If parts are left over, the plate is tried once more on a 0.25 mm grid, which lets tight shapes interlock. |
 | | Order quantities | *Most copies to add when filling* limits additional copies. For 12 of one part including the original, enter 11. Leave it blank to add up to 300. |
-| | Remembered settings | Spacing, rotation and the copy limit of the last run that started come back after OrcaSlicer restarts. |
+| | Remembered settings | Spacing, rotation, the copy limit and the bed edge margin of the last run that started come back after OrcaSlicer restarts. |
 | | Progress and Cancel | A run shows its phase and count. **Cancel** stops it at the next checkpoint. A cancelled job never publishes or opens an arranged copy. If a temporary file remains, the panel shows its path and a retry button. |
 | | Nothing else changes | Colours, painting, modifiers, per-object settings and the other plates are kept as they are. |
 | | Command line | The nesting core also runs on 3MF files outside OrcaSlicer. See [how it works](docs/how-it-works.md#command-line). |

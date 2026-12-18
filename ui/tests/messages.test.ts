@@ -32,7 +32,7 @@ const text = (value: Leaf['value'], args: Record<string, unknown>) => [typeof va
 // One distinct value per argument a message can take, so a translation that drops one is caught. `i` is shown as i + 1.
 const ARGS = {
   name: '«name»', plate: 71, objects: 72, problem: '«problem»', ref: '«ref»', i: 73, n: 75, count: 76, subject: '«subject»', act: '«act»',
-  why: '«why»', max: 77, unit: '«unit»', plates: 78, res: 79, spacing: 80, limit: 81, clearance: 82, detail: '«detail»', placed: 83,
+  why: '«why»', max: 77, unit: '«unit»', plates: 78, res: 79, spacing: 80, limit: 81, clearance: 82, margin: 89, detail: '«detail»', placed: 83,
   added: 84, per: '«per»', names: '«names»', version: '«version»', days: 85, old: 86, bytes: 8_700_000, failed: 88,
 };
 const SHOWN = Object.values({ ...ARGS, i: 74 }).map(String);
@@ -40,6 +40,19 @@ const SHOWN = Object.values({ ...ARGS, i: 74 }).map(String);
 const BARE = { ...ARGS, objects: null, n: null, per: '', subject: '' };
 
 describe('messages', () => {
+  it('names the bed edge margin in every language, apart from the spacing', () => {
+    const labels = Object.fromEntries(LANGS.map((lang) => [lang, strings(lang).marginLabel]));
+    expect(labels).toEqual({
+      en: 'Bed edge margin', 'pt-BR': 'Margem da borda da mesa', es: 'Margen del borde de la cama', de: 'Abstand zum Druckbettrand',
+      'zh-CN': '热床边缘留白', pl: 'Margines od krawędzi stołu', ru: 'Поле у края стола',
+    });
+    for (const lang of LANGS) {
+      expect(strings(lang).marginLabel, lang).not.toBe(strings(lang).spacingLabel);
+      expect(strings(lang).marginHelp, lang).toMatch(/50/);
+      expect(cause(lang, 'margin_large', { margin: 30, limit: 18 })[1], lang).toMatch(/18/);
+    }
+  });
+
   it('supports English, Brazilian Portuguese, Spanish, German, Simplified Chinese, Polish and Russian', () => {
     expect([...LANGS]).toEqual(['en', 'pt-BR', 'es', 'de', 'zh-CN', 'pl', 'ru']);
   });

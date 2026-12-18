@@ -18,6 +18,7 @@ export interface Cause {
   spacing?: number;
   limit?: number;
   clearance?: number;
+  margin?: number;
   max?: number;
   names?: string;
 }
@@ -131,12 +132,16 @@ export interface Requirement {
 /** Most copies one Fill adds (shape_arrange.py MAX_COPIES). */
 export const MAX_COPIES = 300;
 
+/** Widest band kept free along the bed edge, mm (shape_arrange.py MAX_MARGIN). */
+export const MAX_MARGIN = 50;
+
 export type Rotation = 'auto' | 'right' | 'keep';
 
 export interface Prefs {
   spacing?: number;
   rotation?: Rotation;
   copies?: number;
+  margin?: number;
 }
 
 export type OutMessage =
@@ -144,7 +149,7 @@ export type OutMessage =
   | { action: 'poll'; request?: string }
   | { action: 'recheck' }
   | { action: 'remove_copies'; token: string }
-  | { action: 'arrange' | 'fill'; selection: string; plate: number; request: string; spacing: number; rotation: Rotation; copies?: number }
+  | { action: 'arrange' | 'fill'; selection: string; plate: number; request: string; spacing: number; rotation: Rotation; copies?: number; margin?: number }
   | { action: 'cancel' | 'open' | 'finish' | 'retry_cleanup'; job: string | null };
 
 /** The bridge the host injects into the page. */

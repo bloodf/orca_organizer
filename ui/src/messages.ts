@@ -32,7 +32,7 @@ function en(num: Num) {
     fillHelp: 'Arranges the originals, then takes turns adding copies of parts that fit, up to 300 copies. Parts that did not fit are listed separately.',
     busyHint: 'A run is in progress. Wait for it to finish, or cancel it, to change these.',
     adv: 'Advanced',
-    advMeta: 'rotation, copies',
+    advMeta: 'rotation, copies, edge margin',
     help: 'How it works',
     result: 'Result',
     nothingYet: 'Nothing arranged yet',
@@ -47,6 +47,8 @@ function en(num: Num) {
     copiesLabel: 'Most copies to add when filling',
     copiesHelp: 'Fill stops after this many copies, or sooner when the plate is full. Leave it empty to fill the plate (up to 300).',
     copiesEmpty: 'Until full',
+    marginLabel: 'Bed edge margin',
+    marginHelp: 'Extra room kept free along every bed edge, on top of the spacing, so a skirt or brim fits. 0 mm keeps the usual layout (up to 50 mm).',
     optKeep: 'Do not rotate',
     rotationHelp: 'Any angle tries orientations in 1° steps. Axis alignment keeps the current angle or uses 0°, 90°, 180° or 270° relative to the bed. Do not rotate keeps the current angle.',
     cancel: 'Cancel',
@@ -146,6 +148,14 @@ function en(num: Num) {
         'A spacing of ' + num(a.spacing) + ' mm leaves no room on this bed.',
         'Enter a spacing below ' + num(a.limit) + ' mm and try again.',
       ],
+      bad_margin: (a: { max: number }): Cause => [
+        'The bed edge margin must be a number from 0 to ' + num(a.max) + ' mm.',
+        'Enter a margin such as 5, or 0 for none, and try again.',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        'A bed edge margin of ' + num(a.margin) + ' mm leaves no room on this bed.',
+        'Enter a margin below ' + num(a.limit) + ' mm, or a smaller spacing, and try again.',
+      ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         "The plate prints by object, and the printer's extruder clearance radius of " + num(a.clearance) + ' mm leaves no room on this bed.',
         'Set the extruder clearance radius below ' + num(a.limit) + ' mm in the printer settings, or print layer by layer, and try again.',
@@ -227,7 +237,7 @@ function ptBR(num: Num): Strings {
     fillHelp: 'Arruma os originais e adiciona em rodízio até 300 cópias das peças que couberam. As peças que não couberam aparecem em uma lista separada.',
     busyHint: 'Uma execução está em andamento. Aguarde o fim, ou cancele, para alterar estes campos.',
     adv: 'Avançado',
-    advMeta: 'rotação, cópias',
+    advMeta: 'rotação, cópias, margem da borda',
     help: 'Como funciona',
     result: 'Resultado',
     nothingYet: 'Nada arrumado ainda',
@@ -242,6 +252,8 @@ function ptBR(num: Num): Strings {
     copiesLabel: 'Máximo de cópias ao preencher',
     copiesHelp: 'O preenchimento para depois deste número de cópias, ou antes, se a placa encher. Deixe vazio para preencher a placa (até 300).',
     copiesEmpty: 'Até encher',
+    marginLabel: 'Margem da borda da mesa',
+    marginHelp: 'Espaço extra mantido livre ao longo de cada borda da mesa, além do espaçamento, para caber um skirt ou brim. 0 mm mantém o arranjo usual (até 50 mm).',
     optKeep: 'Não girar',
     rotationHelp: 'Qualquer ângulo testa orientações de 1° em 1°. O alinhamento aos eixos mantém o ângulo atual ou usa 0°, 90°, 180° ou 270° em relação à mesa. Não girar mantém o ângulo atual.',
     cancel: 'Cancelar',
@@ -340,6 +352,14 @@ function ptBR(num: Num): Strings {
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
         'Um espaçamento de ' + num(a.spacing) + ' mm não deixa espaço nesta mesa.',
         'Digite um espaçamento menor que ' + num(a.limit) + ' mm e tente novamente.',
+      ],
+      bad_margin: (a: { max: number }): Cause => [
+        'A margem da borda da mesa deve ser um número de 0 a ' + num(a.max) + ' mm.',
+        'Digite uma margem como 5, ou 0 para nenhuma, e tente novamente.',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        'Uma margem da borda de ' + num(a.margin) + ' mm não deixa espaço nesta mesa.',
+        'Digite uma margem menor que ' + num(a.limit) + ' mm, ou um espaçamento menor, e tente novamente.',
       ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         'A placa imprime um objeto por vez, e o raio de folga da extrusora da impressora, de ' + num(a.clearance) + ' mm, não deixa espaço nesta mesa.',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0 (2026-12-18)
+
+- Arrange and Fill no longer fail with "Temporary file changed" when an antivirus scanner, a sync client (OneDrive, Dropbox, iCloud) or Windows updates the arranged copy's times or attributes after it is written. Organizer now checks that the copy is still the same regular file, not a link and with no extra hard link, with exactly the bytes it wrote (SHA-256), instead of comparing timestamps. Any change to the content, a link or a swapped file still stops the run. On Windows, a file a scanner holds for a moment is retried briefly.
+- New **Bed edge margin** under **Advanced**: an extra band, 0 to 50 mm, kept free along every edge of the bed so a skirt or brim fits. **Spacing between parts** keeps its meaning. The margin is 0 by default, so existing layouts do not change, and the last value is remembered. A margin that leaves no room on the bed stops the run and names the largest value that fits. All seven languages include it. The command line takes `--margin`.
+- Maintenance: shorter internal comments keep the plugin's own code under Orca Cloud's 150 kB review limit.
+
 ## 0.21.0 (2026-12-16)
 
 - The panel now runs on `@orca-plugins/ui-foundation` 6.0.0 (Tailwind CSS 4 and Reka UI) instead of PrimeVue. The embedded page went from 676,414 bytes in 0.20.0 to 480,812. It needs a WebView with the features of **Chrome 111, Safari 16.4 or newer**.

@@ -1568,7 +1568,63 @@ def test_public_fill_keeps_eighteen_tiles_clear_of_the_prime_tower():
         finally:
             pkg.close()
 
+def _edge_gap(path, w, h):
+    """Smallest distance from any arranged part to the bed edge, and how many parts there are."""
+    items = sa.Package(path).items()
+    boxes = [sa._xy_box(it) for it in items]
+    return min(min(lo[0], lo[1], w - hi[0], h - hi[1]) for lo, hi in boxes), len(items)
+
+
+def test_bed_edge_margin_keeps_parts_away_from_every_edge():
+    """`margin` (skirts, brims) insets the usable bed on all sides, on top of the spacing; 0 changes nothing."""
+    settings = {"printable_area": ["0x0", "100x0", "100x80", "0x80"]}
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 50, 40))], settings)
+        base = sa.Params(spacing=2, step=90, fill=True)
+        out0, out1, out8 = (Path(d, f"out{m}.3mf") for m in ("0", "1", "8"))
+        sa.arrange_3mf(src, out0, base)
+        sa.arrange_3mf(src, out1, sa.replace(base, margin=0.0))
+        assert out0.read_bytes() == out1.read_bytes(), "margin 0 must leave the layout unchanged"
+        gap0, n0 = _edge_gap(out0, 100, 80)
+        assert gap0 < 8, gap0  # without a margin, the fill comes close to the edge
+        report = sa.arrange_3mf(src, out8, sa.replace(base, margin=8.0))
+        gap8, n8 = _edge_gap(out8, 100, 80)
+        assert gap8 >= 8 + 2 - 1e-6, gap8  # margin plus the spacing kept from the edge
+        assert n8 < n0 and report["added"] == n8 - 1 and not report["unplaced"], (n0, n8, report)
+
+
+def test_bed_edge_margin_out_of_range_has_its_own_cause():
+    for margin in (-1, 50.5, math.nan, math.inf, "5", True, None):
+        try:
+            sa.check_params(sa.Params(margin=margin))
+        except sa.PlanError as e:
+            assert e.code == "bad_margin" and e.args_ == {"max": 50.0}, (margin, e.code, e.args_)
+            why, nxt = sa.error_en(sa.error_args(e))
+            assert why == "The bed edge margin must be a number from 0 to 50 mm.", why
+        else:
+            raise AssertionError(f"margin {margin!r} was accepted")
+    for margin in (0, 0.0, 12.5, 50):
+        assert sa.check_params(sa.Params(margin=margin)).margin == margin
+    settings = {"printable_area": ["0x0", "60x0", "60x40", "0x40"]}
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d, "in.3mf")
+        simple_project(src, [box(0, 0, 10, 10)], [(0, tf(0, 5, 5))], settings)
+        try:  # half the short side is 20 mm: the 2 mm spacing leaves 18 mm for the margin
+            sa.arrange_3mf(src, Path(d, "out.3mf"), sa.Params(spacing=2, step=90, margin=18))
+        except sa.PlanError as e:
+            assert e.code == "margin_large" and e.args_ == {"margin": 18, "limit": 18}, (e.code, e.args_)
+            why, nxt = sa.error_en(sa.error_args(e))
+            assert "18 mm" in why and nxt == "Enter a margin below 18 mm, or a smaller spacing, and try again.", nxt
+        else:
+            raise AssertionError("an 18 mm margin with 2 mm spacing on a 60 x 40 bed was accepted")
+        report = sa.arrange_3mf(src, Path(d, "out.3mf"), sa.Params(spacing=2, step=90, margin=3))
+        assert report["placed"] == 1, report
+
+
 if __name__ == "__main__":
+    test_bed_edge_margin_keeps_parts_away_from_every_edge()
+    test_bed_edge_margin_out_of_range_has_its_own_cause()
     test_malformed_beds_and_clearances_never_write_output()
     test_sparse_tower_coordinates_keep_the_selected_plate_index()
     test_fill_uses_placed_originals_and_separates_same_named_objects()

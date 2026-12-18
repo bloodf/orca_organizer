@@ -405,6 +405,114 @@ class ProjectFiles(unittest.TestCase):
         self.readable(job.path, self.edited)
         self.readable(job.stage, self.original)
 
+    def scanned(self, path):
+        """What antivirus scanners, sync clients and Windows' late timestamp updates do: new times and
+        attributes (which also move ctime), the bytes untouched."""
+        st = path.stat()
+        os.utime(path, ns=(st.st_atime_ns + 7_000_000_000, st.st_mtime_ns + 3_000_000_000))
+        os.chmod(path, 0o444)
+        os.chmod(path, 0o644)
+
+    def test_metadata_drift_after_staging_still_publishes(self):
+        job = self.ready()
+        self.scanned(job.stage)
+        job.finish(False)
+        self.assertEqual(job.state, "done", job.msg)
+        self.readable(job.path, self.edited)
+        self.assertFalse(job.stage.exists())  # the stage is still recognised as ours and cleaned up
+
+    def test_metadata_drift_while_linking_still_publishes(self):
+        job = self.ready()
+        link = os.link
+
+        def touched(src, dst):
+            link(src, dst)
+            self.scanned(Path(dst))
+
+        with patch.object(os, "link", touched):
+            job.finish(False)
+        self.assertEqual(job.state, "done", job.msg)
+        self.readable(job.path, self.edited)
+
+    def test_transient_sharing_violation_is_retried_on_windows(self):
+        calls = []
+
+        def busy():  # a scanner holds the file unshared for a moment
+            calls.append(1)
+            if len(calls) < 3:
+                raise PermissionError(13, "The process cannot access the file")
+            return "linked"
+
+        with patch.object(sa.os, "name", "nt"), patch.object(sa.time, "sleep") as sleep:
+            self.assertEqual(sa._shared_retry(busy), "linked")
+        self.assertEqual((len(calls), sleep.call_count), (3, 2))
+        with patch.object(sa.os, "name", "nt"), patch.object(sa.time, "sleep"), self.assertRaises(PermissionError):
+            sa._shared_retry(lambda: (_ for _ in ()).throw(PermissionError(13, "held")))  # a lasting lock still fails
+
+    def test_sharing_violation_is_not_retried_elsewhere(self):
+        job = self.ready()
+        with patch.object(os, "link", side_effect=PermissionError(13, "denied")) as link:
+            job.finish(False)
+        self.assertEqual((job.state, link.call_count), ("failed", 1))
+        self.assertFalse(job.dst.exists())
+
+    def test_drifted_stage_with_other_bytes_is_refused(self):
+        job = self.ready()
+        save(job.stage, bytes(len(self.edited)), replace=False)  # same size, mtime kept
+        self.scanned(job.stage)
+        job.finish(False)
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Temporary file changed", job.msg["detail"])
+        self.assertFalse(job.dst.exists())
+        self.assertEqual(job.stage.read_bytes(), bytes(len(self.edited)))  # not ours to delete
+
+    def test_symlinked_stage_is_refused(self):
+        job = self.ready()
+        twin = self.folder / "twin.3mf"
+        twin.write_bytes(self.edited)  # the very same bytes, behind a link
+        job.stage.unlink()
+        job.stage.symlink_to(twin)
+        job.finish(False)
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Temporary file changed", job.msg["detail"])
+        self.assertFalse(job.dst.exists())
+        self.assertTrue(job.stage.is_symlink())
+        self.readable(twin, self.edited)
+
+    def test_hard_linked_stage_is_refused(self):
+        job = self.ready()
+        alias = self.folder / "alias.3mf"
+        os.link(job.stage, alias)  # another name could change the copy after publication
+        job.finish(False)
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Temporary file changed", job.msg["detail"])
+        self.assertFalse(job.dst.exists())
+
+    def test_published_copy_swapped_for_a_link_is_refused(self):
+        job = self.ready()
+        link = os.link
+        twin = self.folder / "twin.3mf"
+        twin.write_bytes(self.edited)
+
+        def swapped(src, dst):
+            link(src, dst)
+            Path(dst).unlink()
+            Path(dst).symlink_to(twin)
+
+        with patch.object(os, "link", swapped):
+            job.finish(False)
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Temporary file changed", job.msg["detail"])
+        self.assertIsNone(job.path)
+
+    def test_verify_needs_the_exact_bytes(self):
+        job = self.ready()
+        staged = sa._identity(job.stage.lstat())
+        self.assertTrue(sa._verify(job.stage, staged, job._checksum))
+        self.assertFalse(sa._verify(job.stage, staged, bytes(32)))
+        self.assertFalse(sa._verify(job.stage, staged, None))
+        self.assertFalse(sa._verify(job.stage, None, job._checksum))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

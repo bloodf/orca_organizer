@@ -16,7 +16,7 @@ export function es(num: Num, plural: Plural): Strings {
     fillHelp: 'Organiza los originales y después añade por turnos hasta 300 copias de las piezas que caben. Las piezas que no caben aparecen en una lista aparte.',
     busyHint: 'Hay una ejecución en curso. Espera a que termine, o cancélala, para cambiar estos ajustes.',
     adv: 'Avanzado',
-    advMeta: 'rotación, copias',
+    advMeta: 'rotación, copias, margen del borde',
     help: 'Cómo funciona',
     result: 'Resultado',
     nothingYet: 'Todavía no hay nada organizado',
@@ -31,6 +31,8 @@ export function es(num: Num, plural: Plural): Strings {
     copiesLabel: 'Máximo de copias al llenar',
     copiesHelp: 'Llenar se detiene al llegar a este número de copias, o antes si la cama se llena. Déjalo vacío para llenar la cama (hasta 300).',
     copiesEmpty: 'Hasta llenar',
+    marginLabel: 'Margen del borde de la cama',
+    marginHelp: 'Espacio extra que se deja libre a lo largo de cada borde de la cama, además de la separación, para que quepan una falda o un borde de adherencia. 0 mm mantiene la disposición habitual (hasta 50 mm).',
     optKeep: 'No girar',
     rotationHelp: 'Cualquier ángulo prueba orientaciones en pasos de 1°. La alineación con los ejes mantiene el ángulo actual o usa 0°, 90°, 180° o 270° respecto a la cama. No girar mantiene el ángulo actual.',
     cancel: 'Cancelar',
@@ -128,6 +130,14 @@ export function es(num: Num, plural: Plural): Strings {
       spacing_large: (a: { spacing: number; limit: number }): Cause => [
         'Una separación de ' + num(a.spacing) + ' mm no deja espacio en esta cama.',
         'Escribe una separación menor que ' + num(a.limit) + ' mm e inténtalo de nuevo.',
+      ],
+      bad_margin: (a: { max: number }): Cause => [
+        'El margen del borde de la cama debe ser un número de 0 a ' + num(a.max) + ' mm.',
+        'Escribe un margen como 5, o 0 para ninguno, e inténtalo de nuevo.',
+      ],
+      margin_large: (a: { margin: number; limit: number }): Cause => [
+        'Un margen del borde de ' + num(a.margin) + ' mm no deja espacio en esta cama.',
+        'Escribe un margen menor que ' + num(a.limit) + ' mm, o una separación menor, e inténtalo de nuevo.',
       ],
       clearance_large: (a: { clearance: number; limit: number }): Cause => [
         'La cama se imprime por objeto, y el radio del margen del extrusor de la impresora, de ' + num(a.clearance) + ' mm, no deja espacio en esta cama.',

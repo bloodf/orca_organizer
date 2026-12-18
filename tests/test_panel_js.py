@@ -35,7 +35,7 @@ def english_fixtures() -> list[dict]:
     out = []
     for code in sa.ERRORS_EN:
         cause = {"code": code, "plate": 3, "plates": 2, "unit": "inch", "res": 0.5, "spacing": 300, "limit": 37.5, "clearance": 65, "max": 300,
-                 "names": "numpy, Pillow"}
+                 "names": "numpy, Pillow", "margin": 12}
         for action in ("arrange", "fill"):
             out.append({"msg": {**ref, "action": action, "code": "failed", "cause": cause, "detail": "d"},
                         "text": sa.failure_text(action, label, cause, "d"), "error": True})

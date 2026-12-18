@@ -1,6 +1,7 @@
 {
  "error_codes": [
   "bad_copies",
+  "bad_margin",
   "bad_number",
   "bad_res",
   "bad_rotation",
@@ -10,6 +11,7 @@
   "bed_small",
   "build_layout",
   "clearance_large",
+  "margin_large",
   "missing_requirements",
   "no_build",
   "no_model",
@@ -55,7 +57,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -78,7 +81,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -98,7 +102,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -121,7 +126,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -144,7 +150,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -164,7 +171,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -187,7 +195,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -210,7 +219,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -230,7 +240,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -253,7 +264,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -276,7 +288,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -296,7 +309,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -319,7 +333,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -342,7 +357,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -362,7 +378,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -385,7 +402,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -408,7 +426,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -428,7 +447,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -451,7 +471,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -474,7 +495,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -494,7 +516,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -517,7 +540,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -540,7 +564,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -560,7 +585,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -583,7 +609,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -606,7 +633,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -626,7 +654,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -649,7 +678,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -672,7 +702,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -692,7 +723,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -715,7 +747,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -738,7 +771,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -758,7 +792,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -781,7 +816,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -804,7 +840,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -824,7 +861,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -847,7 +885,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -870,7 +909,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -890,7 +930,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -913,7 +954,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -936,7 +978,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -956,7 +999,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -979,7 +1023,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1002,7 +1047,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1022,7 +1068,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1045,7 +1092,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1068,7 +1116,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1088,7 +1137,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1111,7 +1161,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1134,7 +1185,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1154,11 +1206,150 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
    "text": "Could not start: A spacing of 300 mm leaves no room on this bed.\nNext: Enter a spacing below 37.5 mm and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "arrange",
+    "code": "failed",
+    "cause": {
+     "code": "bad_margin",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not arrange.\nThe bed edge margin must be a number from 0 to 300 mm.\nNext: Enter a margin such as 5, or 0 for none, and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
+     "code": "bad_margin",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not fill.\nThe bed edge margin must be a number from 0 to 300 mm.\nNext: Enter a margin such as 5, or 0 for none, and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "code": "start_failed",
+    "cause": {
+     "code": "bad_margin",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "Could not start: The bed edge margin must be a number from 0 to 300 mm.\nNext: Enter a margin such as 5, or 0 for none, and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "arrange",
+    "code": "failed",
+    "cause": {
+     "code": "margin_large",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not arrange.\nA bed edge margin of 12 mm leaves no room on this bed.\nNext: Enter a margin below 37.5 mm, or a smaller spacing, and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "stem": "P",
+    "plate": 2,
+    "action": "fill",
+    "code": "failed",
+    "cause": {
+     "code": "margin_large",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "P, plate 2: could not fill.\nA bed edge margin of 12 mm leaves no room on this bed.\nNext: Enter a margin below 37.5 mm, or a smaller spacing, and try again.",
+   "error": true
+  },
+  {
+   "msg": {
+    "code": "start_failed",
+    "cause": {
+     "code": "margin_large",
+     "plate": 3,
+     "plates": 2,
+     "unit": "inch",
+     "res": 0.5,
+     "spacing": 300,
+     "limit": 37.5,
+     "clearance": 65,
+     "max": 300,
+     "names": "numpy, Pillow",
+     "margin": 12
+    },
+    "detail": "d"
+   },
+   "text": "Could not start: A bed edge margin of 12 mm leaves no room on this bed.\nNext: Enter a margin below 37.5 mm, or a smaller spacing, and try again.",
    "error": true
   },
   {
@@ -1177,7 +1368,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1200,7 +1392,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1220,7 +1413,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1243,7 +1437,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1266,7 +1461,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
@@ -1286,7 +1482,8 @@
      "limit": 37.5,
      "clearance": 65,
      "max": 300,
-     "names": "numpy, Pillow"
+     "names": "numpy, Pillow",
+     "margin": 12
     },
     "detail": "d"
    },
