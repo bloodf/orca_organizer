@@ -13,6 +13,7 @@ Fit more parts on a plate in OrcaSlicer. Shape-Aware Arrange uses each part’s 
 
 - **Arrange** repositions the objects on the selected plate.
 - **Fill** looks for room to add copies. Set a limit under **Advanced** to control how many copies it can add, up to 300 per run.
+- **Bed edge margin** under **Advanced** keeps an extra band of 0 to 50 mm free along every bed edge, on top of the spacing, so a brim or skirt fits.
 - Adjust the gap between parts and choose how far the search can rotate them. Keep the current orientation when a part must face a particular way. The search may find different fits with different settings.
 
 ![Fill the plate with copies](https://raw.githubusercontent.com/bloodf/orca_organizer/main/assets/orca-cloud/orca_organizer-feature-02-fill-en.png)
