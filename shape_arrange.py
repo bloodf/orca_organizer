@@ -28,6 +28,7 @@ import errno
 import functools
 import hashlib
 import importlib
+import itertools
 import json
 import math
 import numbers
@@ -265,7 +266,7 @@ class Item:
     painted: bool = False                        # has multi-color painting
 
 
-# ---------------------------------------------------------------- 3MF reading
+# ---- 3MF reading
 
 def _mat_from_3mf(s: str | None) -> np.ndarray:
     m = np.eye(4)
@@ -297,10 +298,31 @@ def _shared_retry(call, *args):
     return call(*args)
 
 
-def _publish(tmp, out):
-    """A same-filesystem link creates the name atomically or fails without overwriting."""
+# os.link errors where the filesystem has no hard links; Windows maps "Incorrect function" to EINVAL
+NO_LINKS = {errno.EPERM, errno.EXDEV, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS} | \
+    ({errno.EINVAL} if os.name == "nt" else set())
+
+
+def _publish(tmp, out) -> bool:
+    """Create `out` without overwriting: a same-filesystem link (True), else a copy where links are missing."""
     try:
-        _shared_retry(os.link, tmp, out)
+        try:
+            _shared_retry(os.link, tmp, out)
+            return True
+        except OSError as e:
+            if e.errno not in NO_LINKS:
+                raise
+        with open(tmp, "rb") as src:
+            dst = open(out, "xb")
+            try:
+                with dst:
+                    shutil.copyfileobj(src, dst)
+                    dst.flush()
+                    os.fsync(dst.fileno())
+            except BaseException:
+                _unlink_quietly(out)  # created by this call
+                raise
+        return False
     except FileExistsError:
         raise FileExistsError(f"{out} already exists; not overwriting it") from None
 
@@ -472,12 +494,16 @@ class Package:
         def per_plate(key):
             v = cfg.get(key)
             if isinstance(v, list):
-                v = v[plate - 1] if len(v) >= plate else None
+                # past the end: the first value (Orca's get_at)
+                v = v[plate - 1] if len(v) >= plate else (v[0] if v else None)
             return _setting(v, key)
 
         x, y = per_plate("wipe_tower_x"), per_plate("wipe_tower_y")
         width = _number(cfg.get("prime_tower_width") or 35, "prime_tower_width", strict=True)
-        brim = _number(cfg.get("prime_tower_brim_width") or 3, "prime_tower_brim_width")
+        brim = cfg.get("prime_tower_brim_width")
+        brim = _setting(3 if brim in (None, "") else brim, "prime_tower_brim_width")
+        if brim < 0:  # auto: Orca's get_auto_brim_by_height, at most 8 mm
+            brim = 8.0
         # ponytail: depth estimate = purge per tool change spread over the tower width,
         # at least square. Orca's sliced depth can differ; spacing + brim cover small misses.
         volume = cfg.get("filament_prime_volume") or cfg.get("prime_volume") or 45
@@ -522,9 +548,8 @@ class Package:
 
         bed = poly("printable_area")
         excludes = poly("bed_exclude_area") or []
-        # Printers whose nozzles do not all reach the whole bed (Bambu Lab H2D): OrcaSlicer arranges on the area
-        # every extruder reaches, or on the whole bed when they share none. The rest of the bed is excluded here,
-        # so the plate keeps its size and place.
+        # Nozzles that do not all reach the whole bed (Bambu Lab H2D): Orca arranges on the area every extruder
+        # reaches, or the whole bed if they share none. The rest is excluded, so the plate keeps its size and place.
         reach = [points(v.split(","), "extruder_printable_area") for v in cfg.get("extruder_printable_area") or []
                  if isinstance(v, str) and v.strip()]
         if bed and len(reach) > 0 and all(_rect(r) for r in reach):
@@ -700,7 +725,7 @@ class Package:
         return text
 
 
-# ---------------------------------------------------------------- rasterising
+# ---- rasterising
 
 def _silhouette(parts) -> np.ndarray:
     """XY triangles whose union is the top-down footprint, (K, 3, 2). Vertical faces add nothing."""
@@ -952,7 +977,7 @@ def _bed_grid(poly, excludes, res, obstacles=(), margin=0.0):
     return origin, _dilate(blocked, 1)[1:-1, 1:-1]  # +1 cell margin against raster slop
 
 
-# ---------------------------------------------------------------- nesting
+# ---- nesting
 
 def _hits(occ_f, occ_shape, kernel: np.ndarray) -> np.ndarray:
     """True where the kernel, top-left at [y, x], overlaps an occupied cell. Kernel must fit."""
@@ -1061,8 +1086,7 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
         elif p.fill and placed:
             copies = _fill([e for e in prepared if e[0].index in placed], occ, bbox, progress, p.copies)
     if failed or (p.fill and len(copies) < p.copies):
-        # Lattice area is only a proxy: an equally populated orthogonal grid can leave room
-        # for more parts in its remaining band. Compare complete layouts, not tile density.
+        # Lattice area is a proxy (a grid as full can leave room in its band): compare complete layouts.
         alt = _orthogonal_layout(prepared, blocked, p, progress)
         if alt and (len(alt[0]), len(alt[2])) > (len(placed), len(copies)):
             placed, failed, copies, bbox = alt
@@ -1208,7 +1232,7 @@ def _place(prepared, occ, bbox=None, progress=None):
     return placed, failed, bbox, occ
 
 
-# ---------------------------------------------------------------- lattice
+# ---- lattice
 
 LATTICE_STEP = 15.0  # degrees between the rotations tried for a repeating pattern
 LATTICE_DIRS = 36    # first-neighbour directions tried per rotation, over a half turn
@@ -1286,8 +1310,7 @@ def _orthogonal_layout(prepared, blocked, p: Params, progress=None):
             continue
         forb = _forbidden(s)
         cy, cx = forb.shape[0] // 2, forb.shape[1] // 2
-        # Nonempty masks forbid their own center and have a clear distant boundary.
-        # Keep positive pitches even if an unexpected/degenerate mask violates that contract.
+        # Nonempty masks forbid their own center; keep positive pitches even for a degenerate mask.
         ys, xs = np.flatnonzero(~forb[cy + 1:, cx]), np.flatnonzero(~forb[cy, cx + 1:])
         if not len(ys) or not len(xs):
             continue
@@ -1313,8 +1336,7 @@ def _pattern_layout(prepared, group, blocked, p: Params, spots, progress=None):
     (lead, center, _), occ = group[0], blocked.astype(float)
     mine = np.zeros(occ.shape, bool)  # cells of pattern copies: they keep the spacing by the pattern's pitch
 
-    # Copies of one pattern are not checked against each other here: they are spaced by the pattern itself
-    # (_bases/_clear on the coarse or fine outline), and every spot comes from that one pattern.
+    # Copies of one pattern are spaced by the pattern itself (_bases/_clear), not checked against each other.
     def fits(s, x, y):  # spots are valid by construction; this guard keeps out every other part and obstacle
         kh, kw = s.kernel.shape
         ok = not ((occ[y:y + kh, x:x + kw] > 0) & ~mine[y:y + kh, x:x + kw])[s.kernel].any()
@@ -1374,8 +1396,7 @@ def _lattice(shapes: list[Shape], occ: np.ndarray, need: int, progress=None, twi
                 key = (min(2 * len(found), need), -area / 2)
                 if key > best:
                     best, spots = key, [t for y, x in found for t in ((s, x + ax, y + ay), (twin, x + bx, y + by))]
-    # The most promising rotations again, with the pitch measured on fine pixels (_fine_lattice). It must
-    # fit more copies to win: with as many, the looser pattern leaves more room for parts placed after it.
+    # The best rotations again on fine pixels (_fine_lattice); to win it must fit more (a looser one leaves room).
     fine, fine_spots = (best[0] + 1, -math.inf), []
     for n in list(dict.fromkeys(n for _, n in sorted(ranked, reverse=True)))[:FINE_TOP]:
         if best[0] >= need or (fine_spots and fine[0] >= need):  # enough copies already
@@ -1384,8 +1405,7 @@ def _lattice(shapes: list[Shape], occ: np.ndarray, need: int, progress=None, twi
             key, found = _fine_lattice(shapes[n], occ_f, occ.shape, need, tick)
             if key > fine:
                 fine, fine_spots = key, found
-    # The fine pattern counts more copies, but the coarse one (pairs, maybe) can leave gaps that take
-    # more by search: T-parts at 90° steps on 220 mm, 54 on the fine pattern, 59 on the pair one.
+    # The coarse (pair) pattern can still take more by search: T-parts, 90° on 220 mm: 54 fine, 59 pair.
     return [c for c in (fine_spots, spots) if c]
 
 
@@ -1628,7 +1648,7 @@ def _delta(angle_deg: float, src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     return d
 
 
-# ---------------------------------------------------------------- public API
+# ---- public API
 
 def plate_origin(plate: int, n_plates: int, bed_w: float, bed_h: float) -> np.ndarray:
     cols = max(1, math.ceil(math.sqrt(n_plates)))
@@ -1700,8 +1720,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     if from_clearance:
         p = replace(p, spacing=clearance)
     xs, ys = zip(*poly)
-    # The spacing is kept from the bed edge too (a part's kernel, outline plus spacing halo, must lie inside
-    # the bed grid), so at half the bed's short side no part fits at all, and rasterising the halo is huge.
+    # The spacing holds at the bed edge too: at half the bed's short side nothing fits (and the halo raster is huge).
     limit = min(max(xs) - min(xs), max(ys) - min(ys)) / 2
     if p.spacing >= limit and from_clearance:
         raise PlanError(f"the printer's extruder clearance radius of {p.spacing:g} mm (print by object) leaves no "
@@ -1717,8 +1736,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     origin = plate_origin(p.plate, max(1, len(plates)), max(xs) - min(xs), max(ys) - min(ys))
     moving = {it.index for it in movable}
 
-    # Ownership selects what moves. Every stationary footprint crossing the bed blocks it,
-    # including the part of a neighbouring plate's object that the grid clips to this plate.
+    # Ownership selects what moves; every stationary footprint on the bed blocks it, clipped neighbours included.
     obstacles, taken = [], []
     for it in everything:
         if it.index in moving or not it.parts:
@@ -1752,8 +1770,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     by_index = {it.index: it for it in movable}
     new = {idx: d @ by_index[idx].transform for idx, d in moves.items()}
     copies = [(it.object_id, d @ it.transform) for it, d in added]
-    # parts that did not fit go in a row above the plate grid, where no plate is, clear of every part
-    # that stays put (parked by an earlier run, or left over from another plate in this column)
+    # leftovers park in a row above the plate grid, clear of parts parked earlier or from other plates in the column
     gap, top = max(p.spacing, 5), max(ys) + 10
     for it in failed:
         lo, hi = _xy_box(it)
@@ -1779,7 +1796,7 @@ def _plan(pkg: Package, p: Params, bed, progress):
     return (new, copies), report
 
 
-# ---------------------------------------------------------------- Orca plugin
+# ---- Orca plugin
 
 # >>> PANEL_HTML (generated by ui/scripts/embed.mjs from the Vue sources in ui/; do not edit by hand)
 # Third-party notices for the code and font bundled in PANEL_HTML (Vue, Reka UI, Tailwind CSS, clsx,
@@ -2786,8 +2803,7 @@ def _plural(n: int, one: str, many: str) -> str:
     return one if n == 1 else many
 
 
-# English cause and next step for the errors the page can explain. The page carries the same
-# wording (and pt-BR, es, de, zh-CN, pl) keyed by `code`; tests keep the two in step.
+# English cause and next step per error the page explains; the page has the same wording, by `code`, in every language.
 ERRORS_EN = {
     "bad_number": ("Spacing must be a number, 0 mm or more.", "Enter a value such as 2 and try again."),
     "bad_step": ("The rotation step must be a number, 0° or more.",
@@ -2997,11 +3013,11 @@ class _Job:
             return False
         return True
 
-    def _save_failed(self, error, busy=False):
-        detail = f"{error}. Run {self.action.title()} again later." if busy else str(error)
+    def _save_failed(self, error):
+        detail = str(error)
         if not self._discard_stage():
             detail += f"\nCheck the file at {self.stage}"
-        self._end("failed", save_failed_text(self.label, detail), {"code": "save_failed", "detail": detail, "saveBusy": busy})
+        self._end("failed", save_failed_text(self.label, detail), {"code": "save_failed", "detail": detail})
 
     def _cancelled(self):
         msg, text = {"code": "cancelled"}, f"{self.label}: {CANCELLED}"
@@ -3099,22 +3115,34 @@ class _Job:
                     created = True
                     stream.write(self.dst.name)
                 previous = list(folder.iterdir())
-                _publish(self.stage, self.dst)
+                linked = _publish(self.stage, self.dst)
+                published = None
                 try:
-                    linked = _identity(self.dst.lstat())
-                    if not _verify(self.dst, self._staged, self._checksum):
+                    published = _identity(self.dst.lstat())
+                    # a link is the stage itself; a copy has its bytes
+                    if not _verify(self.dst, self._staged if linked else published, self._checksum):
                         raise OSError("Temporary file changed")
                 except OSError:
-                    _unlink_alias(self.dst, self.stage)
+                    if linked:
+                        _unlink_alias(self.dst, self.stage)
+                    elif published:
+                        with contextlib.suppress(OSError):
+                            if _identity(self.dst.lstat())[:2] == published[:2]:
+                                self.dst.unlink()
                     raise
-                self._staged = linked
+                if linked:
+                    self._staged = published
                 for f in previous:
                     if f != marker and re.fullmatch(r"last-copy\.[0-9a-f]{12}", f.name):
                         _unlink_quietly(f)
+        except _LockBusy:  # the next poll retries
+            with self.lock:
+                self.state, self.result = "ready", (self.summary, self.done_msg)
+            return
         except Exception as e:
             if created:
                 _unlink_quietly(marker)
-            self._save_failed(e, isinstance(e, _LockBusy))
+            self._save_failed(e)
             return
         self.path = self.dst
         self._discard_stage()
@@ -3307,7 +3335,7 @@ class _Session:
         self._prefs = None  # last run's panel settings, loaded once from settings.json
         self._warned: set = set()
         self._target = self._rejection = None
-        self._seq = time.monotonic_ns() // 1000  # a reloaded plugin must outrank replies from the previous session
+        self._seq = itertools.count(time.monotonic_ns() // 1000 + 1)  # outranks a reloaded plugin's old replies
         self._window = self._offer = None
         self._locks = contextlib.ExitStack()
 
@@ -3320,8 +3348,7 @@ class _Session:
             self.sinks.remove(sink)
 
     def post(self, **msg):
-        self._seq += 1
-        msg["seq"] = self._seq
+        msg["seq"] = next(self._seq)
         for sink in list(self.sinks):
             try:
                 if not sink.is_open():  # panel closed by the user
@@ -3365,9 +3392,8 @@ class _Session:
             if request and self._rejection and request == self._rejection["request"]:
                 self.post(**self._rejection, **self._form(_context_info()))
                 return
-            # the Organizer tab never receives posts made on the worker thread (the host does not
-            # document post_message as thread-safe), so it asks. A ready job is finished here, on
-            # the UI thread, and opened only if this page was watching it.
+            # the Organizer tab never gets worker-thread posts (post_message is not documented thread-safe), so it asks;
+            # a ready job is finished here on the UI thread, opened only if this page watched it
             if job is not None:
                 watched = self.clock() - job.seen <= WATCH_GAP
                 job.seen = self.clock()
@@ -3697,8 +3723,8 @@ class _Session:
         job = _Job(self, job_id, p, f"{stem}, plate {p.plate}", src, dst, project)
         job.request = request
         job.thread = threading.Thread(target=job.work, daemon=True)
-        # The worker waits for this lock, so its first post follows the start. The job is announced only once its
-        # thread runs: a failed start (threads denied) leaves no job id on any page to forget again.
+        # The worker waits for this lock, so its first post follows the start. A job is announced only once its thread
+        # runs: a failed start leaves no job id behind.
         self.lang = _host_language() or self.lang
         info = _context_info()
         with job.lock:
@@ -3726,8 +3752,7 @@ def _host_language():
     return None
 
 
-# The one sentence the plugin says outside its page: the Script's result, which Orca shows itself.
-# Keyed by the first part of the host's language code; the page (ui/src/messages*.ts) has everything else.
+# The Script's result, the only text outside the page, keyed by host language prefix; ui/src/messages*.ts has the rest.
 PANEL_OPENED = {"en": "Panel opened", "pt": "Painel aberto", "es": "Panel abierto", "de": "Panel geöffnet",
                 "zh": "面板已打开", "pl": "Otwarto panel", "ru": "Панель открыта"}
 
@@ -3812,7 +3837,7 @@ def _storage_path():
 
 PAGE_NAME = "Organizer"  # tab label; must be unique within the plugin and have no ';'
 
-# ---------------------------------------------------------------- the plugin mesh
+# ---- the plugin mesh
 
 MESH_ID = "organizer"
 _mesh_state = {"module": None, "mesh": None}
@@ -3839,8 +3864,7 @@ def _mesh_join():
         return
     try:
         mesh = _mesh_module()
-        # Registry only (Layer A): no data root and no ready(), so leaving never touches a legacy presence file
-        # outside the plugin's storage folder (OrcaSlicer 2.5 blocks writes there).
+        # Registry only (Layer A): no data root or ready(), so leaving writes nothing outside the storage folder.
         m = mesh.Mesh(MESH_ID, PAGE_NAME, VERSION, "", foundation=MESH_FOUNDATION, log=_mesh_log)
         m.join(page={"kind": "tab", "label": PAGE_NAME})
         _mesh_state["mesh"] = m
@@ -3873,9 +3897,8 @@ def _mesh_leave():
             traceback.print_exc()
 
 
-# The tab icon: the brand tile (assets/orca-cloud/orca_organizer-tile.png) at 40x40 RGBA, its white surround made
-# transparent for the dark tab bar. OrcaSlicer reads a page icon from a file and draws it at 20 px (40 px on a 2x
-# screen), so get_icon() writes it to the storage folder.
+# The tab icon: the brand tile (assets/orca-cloud/orca_organizer-tile.png), 40x40 RGBA, transparent surround.
+# OrcaSlicer reads a page icon from a file (20 px, 40 on 2x), so get_icon() writes it to the storage folder.
 ICON_FILE = "organizer-icon.png"  # no organizer-icon.svg next to it: the host would load an .svg of the same name first
 ICON_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAJLUlEQVR42pWYa6wdVRXHf2vvPXPOvbfcPm7pAxraUiwBbIAPoKAh"
@@ -3986,9 +4009,8 @@ if orca is not None:
                 _mesh_join()
 
             def on_unload(self):
-                # OrcaSlicer calls this only when the plugin is disabled, reloaded or removed. A Python thread
-                # cannot be stopped from outside and the next load has a new session, so a run ends here: the
-                # worker stops at its next checkpoint and discards its temporary output.
+                # Called only when the plugin is disabled, reloaded or removed. A thread cannot be stopped from
+                # outside and the next load has a new session: the worker stops and discards its temporary output.
                 job = _session.job
                 if job is not None and job.active:
                     job.cancel()
@@ -4014,7 +4036,7 @@ if orca is not None:
                     traceback.print_exc()
 
 
-# ---------------------------------------------------------------- CLI
+# ---- CLI
 
 def _preview(dst: Path, png: Path, p: Params, bed=None):
     """Top-down PNG of the arranged plate, for checking results by eye."""

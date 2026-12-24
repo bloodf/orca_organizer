@@ -410,6 +410,31 @@ TOWER = {"printable_area": ["0x0", "100x0", "100x100", "0x100"], "enable_prime_t
          "prime_tower_brim_width": "3", "filament_prime_volume": ["45", "45"], "layer_height": "0.2"}
 
 
+def test_prime_tower_brim_auto_zero_and_invalid():
+    """-1 is Orca's auto brim (at most 8 mm), 0 is no brim and an empty value the 3 mm default; text is explained."""
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        for value, brim in (("-1", 8), (-1, 8), ("0", 0), (0, 0), ("", 3), (None, 3), ("3", 3)):
+            simple_project(src, [box(0, 0, 10, 10)] * 2, [(0, tf(0, 0, 0)), (1, tf(0, 20, 0))],
+                           {**TOWER, "prime_tower_brim_width": value}, filament_settings(1, 2))
+            pkg = sa.Package(src)
+            got = {tuple(np.round(p, 6)) for p in pkg.prime_tower(1, pkg.items()).reshape(-1, 2).tolist()}
+            pkg.close()
+            assert got == {tuple(np.round(p, 6)) for p in upstream_tower_corners(60, 60, 30, 30, brim, 0)}, value
+        for fill in (False, True):  # auto brim arranges and fills
+            simple_project(src, [box(0, 0, 10, 10)] * 2, [(0, tf(0, 0, 0)), (1, tf(0, 20, 0))],
+                           {**TOWER, "prime_tower_brim_width": "-1"}, filament_settings(1, 2))
+            report = sa.arrange_3mf(src, dst, sa.Params(spacing=1, step=90, res=0.5, fill=fill))
+            assert report["prime_tower"] and report["placed"] == 2, report
+            dst.unlink()
+        simple_project(src, [box(0, 0, 10, 10)] * 2, [(0, tf(0, 0, 0)), (1, tf(0, 20, 0))],
+                       {**TOWER, "prime_tower_brim_width": "auto"}, filament_settings(1, 2))
+        pkg = sa.Package(src)
+        error = expect_error(lambda: pkg.prime_tower(1, pkg.items()), "prime_tower_brim_width")
+        pkg.close()
+        assert error.code == "bad_settings"
+
+
 def filament_settings(*slots):
     objs = "".join(f'<object id="{i + 1}"><metadata key="name" value="o{i + 1}"/>'
                    f'<metadata key="extruder" value="{e}"/></object>' for i, e in enumerate(slots))
@@ -437,7 +462,8 @@ def test_sparse_tower_coordinates_keep_the_selected_plate_index():
                             prime_tower_brim_width="1", wipe_tower_x=x, wipe_tower_y=y)
             simple_project(src, [box(0, 0, 10, 10)] * 2, [(0, tf(0, 102, 7)), (1, tf(0, 120, 7))], settings, meta)
             return sa.arrange_3mf(src, dst, sa.Params(plate=2, spacing=1, step=0))
-        for x, y in [(["", "34", "5"], [None, "24", "5"]), ([None, "34"], ["", "24"]), ("34", "24")]:
+        # a list shorter than the plate number falls back to its first value, like Orca's get_at
+        for x, y in [(["", "34", "5"], [None, "24", "5"]), ([None, "34"], ["", "24"]), ("34", "24"), (["34"], ["24"])]:
             report = run(x, y)
             assert report["prime_tower"] and report["placed"] == 2
             out = sa.Package(dst)
@@ -447,7 +473,7 @@ def test_sparse_tower_coordinates_keep_the_selected_plate_index():
                 assert hi[0] <= 32 or lo[0] >= 48 or hi[1] <= 22 or lo[1] >= 44.75, xy
             out.close()
             dst.unlink()
-        for x, y, key in [(["5"], "24", "x"), (["5", ""], ["5", None], "x"),
+        for x, y, key in [(["5", ""], ["5", None], "x"), ([], "24", "x"),
                           ("34", [5, None, 5], "y"), (None, 24, "x"), (34, "NaN", "y")]:
             error = expect_error(lambda: run(x, y), "wipe_tower_" + key)
             assert error.code == "bad_settings" and not dst.exists()
@@ -1649,6 +1675,7 @@ if __name__ == "__main__":
     test_instances_follow_their_position_not_a_stale_plate_list()
     test_instances_with_their_own_transforms_never_overlap()
     test_rotated_prime_tower_matches_orca_corners()
+    test_prime_tower_brim_auto_zero_and_invalid()
     test_fill_takes_turns_between_models_on_the_pattern_path()
     test_non_millimetre_unit_is_rejected_before_writing()
     test_prefixed_build_section_is_arranged_and_filled()

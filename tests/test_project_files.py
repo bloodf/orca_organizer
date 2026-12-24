@@ -8,6 +8,7 @@ import select
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import zipfile
@@ -278,8 +279,9 @@ class ProjectFiles(unittest.TestCase):
             self.assertTrue(self.remove(token)["unavailable"])
             self.assertIsNone(self.posts[-1]["copies"])
             job.finish(False)
-            self.assertEqual(job.state, "failed")
+            self.assertEqual(job.state, "ready")  # the next poll publishes it
             self.assertFalse(job.dst.exists())
+            self.readable(job.stage, self.edited)
             self.readable(job.src, self.original)
             self.assertEqual(marker.read_text(), last.name)
         self.assertTrue(self.remove(token)["changed"])
@@ -301,18 +303,23 @@ class ProjectFiles(unittest.TestCase):
         lock = self.folder / "copies.lock"
         lock.touch()
         launch = self.enterContext(patch.object(sa, "_open_in_orca"))
+        posts = len(self.posts)
         with holding(lock), patch.object(sa.time, "sleep", side_effect=AssertionError) as sleep:
             self.session.on_message({"action": "finish", "job": job.id})
             sleep.assert_not_called()
         launch.assert_not_called()
-        self.assertEqual((job.state, job.msg["code"]), ("failed", "save_failed"))
-        self.assertIn("copies.lock", job.msg["detail"])
-        self.assertIn("Run Arrange again", job.msg["detail"])
-        self.assertTrue(job.msg["saveBusy"])
-        self.assertFalse(self.posts[-1]["busy"])
+        # a finished run is kept, not failed: the stage stays and the next poll publishes it
+        self.assertEqual((job.state, job.msg["code"]), ("ready", "saving"))
+        self.assertTrue(all(post["busy"] for post in self.posts[posts:]))
         self.assertFalse(job.dst.exists())
-        self.assertEqual(list(job.src.parent.iterdir()), [job.src])
+        self.assertFalse(list(self.folder.glob("last-copy.*")))
+        self.readable(job.stage, self.edited)
         self.readable(job.src, self.original)
+        job.finish(False)
+        self.assertEqual(job.state, "done", job.msg)
+        self.readable(job.path, self.edited)
+        self.assertFalse(job.stage.exists())
+        self.assertEqual((self.folder / f"last-copy.{job.id}").read_text(), job.dst.name)
 
     def test_filesystem_faults_are_not_reported_as_window_contention(self):
         real_open = Path.open
@@ -332,7 +339,6 @@ class ProjectFiles(unittest.TestCase):
                 with fault, patch.object(sa.time, "sleep", side_effect=AssertionError):
                     job.finish(False)
                 self.assertEqual((job.state, job.msg["code"]), ("failed", "save_failed"))
-                self.assertFalse(job.msg["saveBusy"])
                 self.assertIn("filesystem fault", job.msg["detail"])
                 self.assertFalse(marker.exists() or job.stage.exists() or job.dst.exists())
                 self.readable(job.src, self.original)
@@ -456,6 +462,52 @@ class ProjectFiles(unittest.TestCase):
         self.assertEqual((job.state, link.call_count), ("failed", 1))
         self.assertFalse(job.dst.exists())
 
+    def test_filesystem_without_hard_links_publishes_a_verified_copy(self):
+        job = self.ready()
+        with patch.object(os, "link", side_effect=OSError(errno.EPERM, "Operation not permitted")):
+            job.finish(False)
+        self.assertEqual(job.state, "done", job.msg)
+        self.readable(job.path, self.edited)
+        self.assertEqual(job.path.stat().st_nlink, 1)
+        self.assertFalse(job.stage.exists())
+        self.assertEqual((self.folder / f"last-copy.{job.id}").read_text(), job.dst.name)
+
+    def test_copy_changed_after_publication_is_refused(self):
+        job = self.ready()
+        publish = sa._publish
+
+        def tampered(src, dst):
+            linked = publish(src, dst)
+            with open(dst, "r+b") as f:  # same size, other bytes
+                f.write(bytes(len(self.edited)))
+            return linked
+
+        with patch.object(os, "link", side_effect=OSError(errno.EXDEV, "Cross-device link")), \
+                patch.object(sa, "_publish", tampered):
+            job.finish(False)
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Temporary file changed", job.msg["detail"])
+        self.assertIsNone(job.path)
+        self.assertFalse(job.dst.exists())
+        self.assertFalse(list(self.folder.glob("last-copy.*")))
+
+    def test_copy_publication_never_overwrites_and_removes_only_its_partial_file(self):
+        tmp, out = self.folder / "stage.tmp", self.folder / "out.3mf"
+        tmp.write_bytes(self.edited)
+        out.write_bytes(b"theirs")
+        with patch.object(os, "link", side_effect=OSError(errno.ENOTSUP, "Operation not supported")):
+            with self.assertRaises(FileExistsError):
+                sa._publish(tmp, out)
+            self.assertEqual(out.read_bytes(), b"theirs")
+            out.unlink()
+            with patch.object(sa.shutil, "copyfileobj", side_effect=OSError(errno.ENOSPC, "No space")), \
+                    self.assertRaises(OSError):
+                sa._publish(tmp, out)
+            self.assertFalse(out.exists())
+            self.assertFalse(sa._publish(tmp, out))
+        self.readable(out, self.edited)
+        self.readable(tmp, self.edited)
+
     def test_drifted_stage_with_other_bytes_is_refused(self):
         job = self.ready()
         save(job.stage, bytes(len(self.edited)), replace=False)  # same size, mtime kept
@@ -512,6 +564,92 @@ class ProjectFiles(unittest.TestCase):
         self.assertFalse(sa._verify(job.stage, staged, bytes(32)))
         self.assertFalse(sa._verify(job.stage, staged, None))
         self.assertFalse(sa._verify(job.stage, None, job._checksum))
+
+
+class FakeMsvcrt:
+    """Windows byte-range locks: refuses `busy` lock attempts with EACCES, as another process's lock does."""
+    LK_UNLCK, LK_NBLCK = 0, 2
+
+    def __init__(self, busy=0):
+        self.busy, self.calls = busy, []
+
+    def locking(self, fd, mode, nbytes):
+        self.calls.append((mode, nbytes, os.lseek(fd, 0, os.SEEK_CUR)))
+        if mode == self.LK_NBLCK and self.busy:
+            self.busy -= 1
+            raise OSError(errno.EACCES, "Permission denied")
+
+
+class HostBranches(unittest.TestCase):
+    """Windows branches with a fake msvcrt and launcher, and posts from two threads. Deterministic on any OS."""
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def windows(self, busy=0):
+        fake = FakeMsvcrt(busy)
+        self.enterContext(patch.object(sa.os, "name", "nt"))
+        self.enterContext(patch.object(sa, "msvcrt", fake))
+        self.enterContext(patch.object(sa.time, "sleep"))
+        return fake
+
+    def test_windows_file_lock_retries_a_held_lock_and_unlocks_from_the_start(self):
+        fake = self.windows(busy=1)
+        lock = self.folder / "copies.lock"
+        with sa._file_lock(lock, wait=5):
+            self.assertEqual(fake.calls, [(fake.LK_NBLCK, 1, 0)] * 2)
+        self.assertEqual(fake.calls[-1], (fake.LK_UNLCK, 1, 0))
+        fake.busy = 10**6
+        with self.assertRaises(sa._LockBusy), sa._file_lock(lock, wait=0):
+            pass
+        failing = FakeMsvcrt()
+        failing.locking = lambda *_: (_ for _ in ()).throw(OSError(errno.EIO, "I/O error"))
+        with patch.object(sa, "msvcrt", failing), self.assertRaises(OSError) as raised, sa._file_lock(lock, wait=0):
+            pass
+        self.assertNotIsInstance(raised.exception, sa._LockBusy)  # a fault is not another window
+
+    def test_windows_window_lock_is_created_under_the_folder_lock(self):
+        fake = self.windows()
+        session = sa._Session(lambda: self.folder)
+        session.watch_window(self.folder)
+        self.addCleanup(session._locks.close)
+        self.assertRegex(session._window.name, r"window-[0-9a-f]{32}\.lock")
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), sorted(["copies.lock", session._window.name]))
+        # folder lock taken, window lock taken, folder lock released; the window lock stays held
+        self.assertEqual([mode for mode, *_ in fake.calls], [fake.LK_NBLCK, fake.LK_NBLCK, fake.LK_UNLCK])
+        session._locks.close()
+        self.assertEqual(fake.calls[-1][0], fake.LK_UNLCK)
+
+    def test_windows_launcher_prefers_an_orcaslicer_executable(self):
+        launched = []
+        popen = self.enterContext(patch.object(sa.subprocess, "Popen", side_effect=lambda cmd: launched.append(cmd)
+                                               or SimpleNamespace(wait=lambda: None)))
+        out = self.folder / "copy.3mf"
+        exe = self.folder / "OrcaSlicer.exe"
+        exe.write_bytes(b"")
+        prefix = self.folder / "python"
+        with patch.object(sa, "sys", SimpleNamespace(platform="win32", executable=str(exe), prefix=str(prefix))):
+            self.assertTrue(sa._open_in_orca(out))
+        self.assertEqual(launched, [[str(exe), str(out)]])
+        exe.unlink()
+        with patch.object(sa, "sys", SimpleNamespace(platform="win32", executable="", prefix=str(prefix))):
+            self.assertFalse(sa._open_in_orca(out))  # nothing named Orca: nothing launched
+        self.assertEqual(popen.call_count, 1)
+
+    def test_post_sequence_is_unique_and_increasing_across_threads(self):
+        start = time.monotonic_ns() // 1000
+        session = sa._Session(lambda: self.folder)
+        seen = []
+        session.attach(SimpleNamespace(is_open=lambda: True, post=lambda msg: seen.append(msg["seq"])))
+        workers = [threading.Thread(target=lambda: [session.post() for _ in range(2000)]) for _ in range(4)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(30)
+        self.assertEqual(len(set(seen)), 8000)
+        self.assertGreater(min(seen), start)
+        session.post()
+        self.assertEqual(seen[-1], max(seen))
 
 
 if __name__ == "__main__":
