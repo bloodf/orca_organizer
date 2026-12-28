@@ -1,12 +1,3 @@
-Organizer (GPL-3.0-or-later)
-Copyright (C) 2026 Heitor Ramon Ribeiro (bloodf) for his contributions
-https://github.com/bloodf/orca_organizer
-
-Keep the notices required by the license when distributing code, including
-AI-assisted adaptations. Mark changed versions and the dates of changes.
-For independent work inspired by this project, please credit bloodf and
-link to the source above. This request adds no license condition.
-
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 
@@ -682,3 +673,12 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 
+
+Project attribution for Organizer (GPL-3.0-or-later)
+Copyright (C) 2026 Heitor Ramon Ribeiro (bloodf) for his contributions
+https://github.com/bloodf/orca_organizer
+
+Keep the notices required by the license when distributing code, including
+AI-assisted adaptations. Mark changed versions and the dates of changes.
+For independent work inspired by this project, please credit bloodf and
+link to the source above. This request adds no license condition.
