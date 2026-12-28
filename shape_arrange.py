@@ -11,6 +11,7 @@
 # ///
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Heitor Ramon
+# Source: https://github.com/bloodf/orca_organizer (bloodf)
 """Shape-aware plate arrangement for OrcaSlicer.
 
 Orca 2.5 plugins cannot move objects, so the plugin exports a 3MF copy of the
