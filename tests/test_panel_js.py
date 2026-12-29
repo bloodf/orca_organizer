@@ -206,14 +206,25 @@ def test_embed_checks_icon_and_licence_sources():
         assert embed().returncode == embed("--check").returncode == 0
         generated = script.read_text(encoding="utf-8")
         assert f"ICON_START = {1 + len('data:image/png;base64,')}\n" in generated
-        for source in (root / "LICENSE", ui / foundation / "LICENSE"):
+        snapshot = script.read_bytes()
+
+        def rejected():
+            for args in ((), ("--check",)):
+                assert embed(*args).returncode != 0
+                assert script.read_bytes() == snapshot
+
+        licences = ui / foundation / "licenses"
+        for source in (root / "LICENSE", ui / foundation / "LICENSE", licences / "AriaHidden.txt"):
             original = source.read_bytes()
             source.write_bytes(original.split(b"\n", 1)[1])
             assert "stale" in embed("--check").stderr
             source.unlink()
-            assert embed().returncode != 0
+            rejected()
+            source.write_bytes(b" \t\n")
+            rejected()
             source.write_bytes(original)
-        assert generated == script.read_text(encoding="utf-8")
+        (licences / "Extra.txt").write_bytes(b"extra")
+        rejected()
 
 
 def test_embedded_mesh_is_the_pinned_foundation_copy():

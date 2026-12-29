@@ -1253,12 +1253,36 @@ def test_impossible_parts_skip_raster_and_park_in_order():
             with patch.object(sa, "_base_raster", wraps=sa._base_raster) as raster:
                 report = sa.arrange_3mf(src, dst, sa.Params(step=45, fill=not mixed), bed)
                 assert raster.call_count == int(mixed)
-            assert report["unplaced"] == ["object 2", "object 1"] and report["placed"] == int(mixed)
+            assert report["unplaced"] == ["object 1", "object 2"] and report["placed"] == int(mixed)
             pkg = sa.Package(dst)
             first, second, *_ = pkg.items()
-            assert np.allclose(sa._xy_box(first)[0], (0, 110))
-            assert np.allclose(sa._xy_box(second)[0], (10, 110))
+            assert np.allclose(sa._xy_box(first)[0], (505, 110))
+            assert np.allclose(sa._xy_box(second)[0], (0, 110))
             pkg.close()
+            dst.unlink()
+
+
+def test_oversized_parking_and_pattern_selection():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        bed = [(0, 0), (100, 0), (100, 100), (0, 100)]
+        meshes = [box(0, 0, w, h) for w, h in [(150, 150), (20, 20), (5, 160), (60, 15)]]
+        # The oversized square parks first but cannot displace the six-bar pattern.
+        for order, parked in [
+            ([1] * 20 + [0], [(20, 0), (16, 155), (17, 180), (18, 205), (19, 230)]),
+            ([2, 0], [(1, 0), (0, 155)]),
+            ([0] + [3] * 6, [(0, 0)]),
+        ]:
+            simple_project(src, meshes, [(i, tf(0, 0, 0)) for i in order], {})
+            report = sa.arrange_3mf(src, dst, sa.Params(step=90, res=1, spacing=2, refine=False), bed)
+            assert report["placed"] == len(order) - len(parked)
+            assert report["unplaced"] == [f"object {order[i] + 1}" for i, _ in parked]
+            boxes = xy_boxes(dst)
+            for i, x in parked:
+                assert np.allclose(boxes[i][0], (x, 110))
+            for i, (lo, hi) in enumerate(boxes):
+                for a, b in boxes[:i]:
+                    assert np.any(hi + 2 <= a) or np.any(b + 2 <= lo)
             dst.unlink()
 
 
@@ -1764,6 +1788,7 @@ if __name__ == "__main__":
     test_fill_stopped_by_the_copy_limit_sits_in_the_middle()
     test_invalid_geometry_never_writes_a_copy()
     test_impossible_parts_skip_raster_and_park_in_order()
+    test_oversized_parking_and_pattern_selection()
     test_cancel_during_read_raster_and_parking()
     test_malformed_and_incomplete_projects_are_refused_with_their_cause()
     test_items_without_transform_modifiers_and_empty_meshes_are_read()

@@ -29,7 +29,15 @@ async function notice(label, source, path) {
   if (!text) throw new Error(`Empty licence: ${path}`);
   notices.push(`# ---- ${label} (${source})`, ...text.split('\n').map((l) => (l ? `# ${l}` : '#')));
 }
-for (const name of (await readdir(licenseDir)).filter((f) => f.endsWith('.txt')).sort()) {
+const expected = [
+  'AriaHidden.txt', 'Clsx.txt', 'FloatingUI.txt', 'Lucide.txt', 'Manrope.txt', 'Ohash.txt',
+  'RekaUI.txt', 'TailwindCSS.txt', 'TailwindMerge.txt', 'TanStackVirtual.txt', 'Vue.txt', 'VueUse.txt',
+];
+const actual = (await readdir(licenseDir)).sort();
+if (actual.length !== expected.length || expected.some((name, i) => actual[i] !== name)) {
+  throw new Error(`Unexpected Foundation licences. Expected ${expected}, found ${actual}`);
+}
+for (const name of expected) {
   await notice(name.slice(0, -4), `@orca-plugins/ui-foundation/licenses/${name}`, resolve(licenseDir, name));
 }
 notices.push('# Licences for the Foundation and Organizer');

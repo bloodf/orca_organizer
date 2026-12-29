@@ -1109,8 +1109,23 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None, diago
             impossible.append(it)
         else:
             prepared.append((it, center, cache[key]))
+
+    def leftovers(failed):
+        if not impossible:
+            return failed
+        # Keep oversized parts out of pattern selection. Estimate their area without a raster.
+        def area(it):
+            shapes = cache[_footprint_key(it)]
+            if shapes:
+                return int(shapes[0].raw.sum()) * p.res ** 2
+            lo, hi = _xy_box(it)
+            return np.prod(hi - lo)
+
+        missing = {it.index for it in failed + impossible}
+        return sorted((it for it in _checked(items, _tick(progress)) if it.index in missing), key=area, reverse=True)
+
     if not prepared:
-        return {}, impossible, []
+        return {}, leftovers([]), []
     prepared.sort(key=lambda t: -int(t[2][0].raw.sum()))
     placed, failed, bbox, occ = _place(prepared, blocked.astype(float), progress=progress)
     if failed:  # interlocking parts depend on who goes first: one retry with the left-over parts first
@@ -1139,7 +1154,7 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None, diago
             bbox = (min(x for _, x, _ in spots), min(y for _, _, y in spots),
                     max(x + s.kernel.shape[1] for s, x, _ in spots), max(y + s.kernel.shape[0] for s, _, y in spots))
         _center_layout(placed, blocked, bbox, copies)
-    return placed, failed + impossible, copies
+    return placed, leftovers(failed), copies
 
 
 def _fill(prepared, occ, bbox, progress=None, limit=MAX_COPIES, pattern=None):
