@@ -726,6 +726,10 @@ def test_tab_icon_is_the_brand_tile():
         assert not path.with_suffix(".svg").exists()  # the host would load an .svg of the same name first
         assert _is_tab_tile(path) and len(sa.ICON_PNG) < 8_000
         path.write_bytes(b"stale")  # an older or damaged copy is replaced
+        from unittest.mock import patch
+        with patch.object(Path, "replace", side_effect=OSError("locked")):
+            assert page.get_icon() == ""
+            assert path.read_bytes() == b"stale" and not list(path.parent.glob("organizer-icon.png.*.tmp"))
         assert Path(page.get_icon()) == path and path.read_bytes() == sa.ICON_PNG
     assert _close_to_tile(ROOT / "assets" / "icon.png", 256)  # the icon attached to each release
 

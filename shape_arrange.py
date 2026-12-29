@@ -182,9 +182,12 @@ def _number(value, name: str, minimum: float = 0.0, strict: bool = False) -> flo
         bound = f" {'>' if strict else '>='} {minimum:g}" if math.isfinite(minimum) else ""
         message = f"{name} must be a finite number{bound}, got {value!r}"
         # the page explains these causes by name; project settings keep the raw text
-        code = {"spacing": "bad_number", "step": "bad_step", "res": "bad_res"}.get(name)
-        if code:
-            raise PlanError(message, code, name=name, minimum=minimum, strict=strict)
+        if name == "spacing":
+            raise PlanError(message, "bad_number", name=name, minimum=minimum, strict=strict)
+        if name == "step":
+            raise PlanError(message, "bad_step", name=name, minimum=minimum, strict=strict)
+        if name == "res":
+            raise PlanError(message, "bad_res", name=name, minimum=minimum, strict=strict)
         raise ValueError(message)
     return v
 
