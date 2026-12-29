@@ -3,6 +3,7 @@ import Button from '@orca-plugins/ui-foundation/src/ui/Button.vue';
 import { OuiAppBar, OuiIcon, OuiStatus } from '@orca-plugins/ui-foundation/src/components';
 import { arrange } from '@orca-plugins/ui-foundation/src/icons';
 import { useOrganizer } from '../useOrganizer';
+import brandMark from '../../../assets/orca_organizer-mark-40.png?inline';
 
 const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } = useOrganizer();
 </script>
@@ -10,8 +11,7 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
 <template>
   <OuiAppBar :name="s.title">
     <template #mark>
-      <!-- The Organizer mark: a plate seen from above with four parts packed on it. -->
-      <svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M5.5 2.2h13a3.3 3.3 0 0 1 3.3 3.3v13a3.3 3.3 0 0 1-3.3 3.3h-13a3.3 3.3 0 0 1-3.3-3.3v-13a3.3 3.3 0 0 1 3.3-3.3zm0 1.5a1.8 1.8 0 0 0-1.8 1.8v13a1.8 1.8 0 0 0 1.8 1.8h13a1.8 1.8 0 0 0 1.8-1.8v-13a1.8 1.8 0 0 0-1.8-1.8z"/><rect x="4.7" y="4.7" width="9.3" height="9.5"/><rect x="14.8" y="4.7" width="4.5" height="9.5"/><rect x="4.7" y="15" width="4.5" height="4.3"/><rect x="10" y="15" width="9.3" height="4.3"/></svg>
+      <img :src="brandMark" alt="" />
     </template>
     <template #status>
       <!-- One state for the page: no answer, reading or an unreadable project as a chip; else the project and the plate the
@@ -43,6 +43,8 @@ const { s, state, ctxText, ctxProblem, plateText, projectName, loading, again } 
 </template>
 
 <style>
+.oui-appbar-mark:has(img) { background: none; }
+.oui-appbar-mark img { width: 26px; height: 26px; }
 .context { display: block; }
 .context > .oui-status { vertical-align: middle; }
 /* Keep the plate whole. Only an arbitrary project name can elide, with the full context above. */

@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.22.1 (2026-12-29)
+## 0.22.1
 
-- Updated the plugin icon in the listing and tab.
+2026-12-29
+
+- Updated the Organizer icon in the plugin tab, panel header, listing and README images.
 
 ## 0.22.0 (2026-12-18)
 

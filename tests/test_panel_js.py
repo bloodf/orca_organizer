@@ -123,6 +123,8 @@ def test_embedded_page_is_the_built_page():
         assert hashlib.sha256(built.read_bytes()).hexdigest() == sha, "stale: run `npm run build` in ui/"
     assert html.startswith("<!doctype html>") and '<html lang="en">' in html and "<title>Organizer</title>" in html
     assert '<div id="app"></div>' in html
+    assert sa.ICON_PNG == (ROOT / "assets" / "orca_organizer-mark-40.png").read_bytes()
+    assert "data:image/png;base64," + base64.b64encode(sa.ICON_PNG).decode("ascii") in html
 
 
 def test_embedded_page_is_offline_and_needs_no_unsafe_eval():

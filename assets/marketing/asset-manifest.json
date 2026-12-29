@@ -1,5 +1,5 @@
 {
-  "note": "Generated marketing artwork (2026-11-16 set, native pixels in source/) with screenshots of the built page (mock host, made-up data, never OrcaSlicer itself) from render-screens.mjs. Exports are written by compose.py.",
+  "note": "Generated marketing artwork (2026-11-16 set with the updated Organizer icon, native pixels in source/) with screenshots of the built page (mock host, made-up data, never OrcaSlicer itself) from render-screens.mjs. Exports are written by compose.py.",
   "exports": [
     {
       "file": "assets/orca-cloud/orca_organizer-tile.png",
@@ -12,7 +12,7 @@
       ],
       "bytes": 177217,
       "sha256": "82f14c38539b14916b6f850926247028f9c5af96a18ca4c6475731b3420e7fd6",
-      "date": "2026-12-02"
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-main-en.png",
@@ -23,9 +23,9 @@
         1600,
         900
       ],
-      "bytes": 1268600,
-      "sha256": "8ceca4e6b78ab4cfa8414cd6419114c11f97d6cbec8c9ce27fbf3cc0569d06c3",
-      "date": "2026-12-02"
+      "bytes": 1268161,
+      "sha256": "a79408268924c3a943b318ff1e4f7c3ec40071cf13eba08799e2d31212c85b83",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-main-square-en.png",
@@ -36,9 +36,9 @@
         900,
         900
       ],
-      "bytes": 830093,
-      "sha256": "16cf734574a8ea5eaa746c3e4de2d1f4c811b1ce4f6b6f132622f5e478944cb2",
-      "date": "2026-12-02"
+      "bytes": 830090,
+      "sha256": "b0dff8c6dcafe87e8388704a2a62d85f053cbcb1488d0ad10376b26d411a6f0e",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/social/orca_organizer-social-preview-en.png",
@@ -49,9 +49,9 @@
         1280,
         640
       ],
-      "bytes": 765660,
-      "sha256": "00224c082c8160ed71a4788f18925bdbfc91af32eba2c05b292d0f010cb52d97",
-      "date": "2026-12-02"
+      "bytes": 765942,
+      "sha256": "5e79e86f85541c1dc46789629482f44b16e40e8b89f64946001751ae8e6e1d86",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-01-shape-en.png",
@@ -62,9 +62,9 @@
         1600,
         900
       ],
-      "bytes": 1234158,
-      "sha256": "15a2b4a5fb0d419b67d0738a9b644e403063e158d8a27e25cc47a79de2c7a6b2",
-      "date": "2026-12-02"
+      "bytes": 1234078,
+      "sha256": "e884a76293bd9e3865cf7152fd3222c26ae8e00a8324e1a0435389b8baa0a4f3",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-02-fill-en.png",
@@ -75,9 +75,9 @@
         1600,
         900
       ],
-      "bytes": 1186757,
-      "sha256": "364d2b15448942969eb386ad2fa4783cd6744e0b18f007cf149ffc08b78d71e9",
-      "date": "2026-12-02"
+      "bytes": 1185972,
+      "sha256": "a49a78a2ef7877d01ab7d5373ad2a4d1378464bf8b8442ab50fcdb541a2964c8",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-03-spacing-en.png",
@@ -88,9 +88,9 @@
         1600,
         900
       ],
-      "bytes": 1273271,
-      "sha256": "46516d6649cf793725b1caf98ff11276625354cadeb7955d9abdf3e3488f6a9b",
-      "date": "2026-12-02"
+      "bytes": 1273139,
+      "sha256": "8d3ede5fe13350f1a00faa3f143788cdc48c4bdf4097cd0c80d5a36acc272d5a",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-04-review-en.png",
@@ -101,9 +101,9 @@
         1600,
         900
       ],
-      "bytes": 1216417,
-      "sha256": "e13acc7816b73863623e1bac8d5d320895108ac1de30893ba1d4aca5d1355abe",
-      "date": "2026-12-02"
+      "bytes": 1216668,
+      "sha256": "2fa82b01ac6490271e4e6d9aef40d056b5ef0376afc938e51ec64bcc2174c442",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-hero-dark-en.png",
@@ -114,9 +114,9 @@
         1600,
         900
       ],
-      "bytes": 1216872,
-      "sha256": "e04efa03f2c6381a312b985d26d0bf546a31a5b73057158143427863d9dfb3f8",
-      "date": "2026-12-02"
+      "bytes": 1217372,
+      "sha256": "7488412aae36f9e710944b2b9999e0a9c7e0c2de6f69f31595616ba546c4bed0",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-hero-light-en.png",
@@ -127,9 +127,9 @@
         1600,
         900
       ],
-      "bytes": 1228948,
-      "sha256": "5fdbac89141d4f555eb472472986fed2f17dff3ccb9f6c192fc2467bed07e7c2",
-      "date": "2026-12-02"
+      "bytes": 1228012,
+      "sha256": "c13ad5fc58497bdb5c8f6875fba2e64a42f8caac446d0b1b64086a414607b4e2",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-01-shape-pt-BR.png",
@@ -140,9 +140,9 @@
         1600,
         900
       ],
-      "bytes": 1253814,
-      "sha256": "fd2fdc94882e92d55b3780216025fb28267dbc30de9b8caeb0d9925510f678bb",
-      "date": "2026-12-02"
+      "bytes": 1253615,
+      "sha256": "5314bd253781700a968fd2fe83d21a431b2f7bbc25e688701c4d23e1c1cf80dc",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-02-fill-pt-BR.png",
@@ -153,9 +153,9 @@
         1600,
         900
       ],
-      "bytes": 1174443,
-      "sha256": "190c7abc919199edec84fe7e06384a7f236f6c5c53964ba95449402cadc6b508",
-      "date": "2026-12-02"
+      "bytes": 1174498,
+      "sha256": "9aae489047a4a3f3bdd205853d7660442e1e4b4cbf28fb012d1f4ad172a6a7cd",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-03-spacing-pt-BR.png",
@@ -166,9 +166,9 @@
         1600,
         900
       ],
-      "bytes": 1288318,
-      "sha256": "f80c18bf34a97af7a1da81fd847ca66bc004fbe02600624a9984bd504c936f5d",
-      "date": "2026-12-02"
+      "bytes": 1287782,
+      "sha256": "247942e15a21774e6fe7e88d1315f25de406e54931e15e66058f444885059275",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/orca-cloud/orca_organizer-feature-04-review-pt-BR.png",
@@ -179,9 +179,9 @@
         1600,
         900
       ],
-      "bytes": 1245624,
-      "sha256": "748a6868f818d2fe4694474921641bce699987f8a0ee7142a01a2ddf16f998ad",
-      "date": "2026-12-02"
+      "bytes": 1246092,
+      "sha256": "daf074935580e20886a1c80cf9cfb5317222c8825c033f2d5d4355c6cf1741dd",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-hero-dark-pt-BR.png",
@@ -192,9 +192,9 @@
         1600,
         900
       ],
-      "bytes": 1226660,
-      "sha256": "0739910507b9843b2f5aaa9be71aab0e50ef656367c6a3cd4e46e386d6b2bf44",
-      "date": "2026-12-02"
+      "bytes": 1227570,
+      "sha256": "23d13888b27635ce2b8df5faa2bebf22f0aa5d79e0a379fc91c103d30398db67",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-hero-light-pt-BR.png",
@@ -205,9 +205,9 @@
         1600,
         900
       ],
-      "bytes": 1268680,
-      "sha256": "fb755da1bc0ffbe80b3be0002e5cfa7b2316b701fca4c54c01944e11d29ce926",
-      "date": "2026-12-02"
+      "bytes": 1267584,
+      "sha256": "a013ac9e0b70f127f4d8709bf4f618eb44fd65f636cd3dc729e8d4434e5b1f27",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-result-dark-en.png",
@@ -218,9 +218,9 @@
         2080,
         820
       ],
-      "bytes": 121870,
-      "sha256": "a082b64cb3e264c7772420bcb7a36d137b1bf28beee3df7cdc3f51ac3d9abb94",
-      "date": "2026-12-02"
+      "bytes": 125596,
+      "sha256": "d2d924addb76ba2dff9c41e7028dbc99b396769eafc06c995f0c4299430d2132",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-result-dark-pt-BR.png",
@@ -231,9 +231,9 @@
         2080,
         820
       ],
-      "bytes": 135878,
-      "sha256": "93ef0b9c043c777dbf7a66fe739a21b70f34fa1f494c62743c40d51172f7269b",
-      "date": "2026-12-02"
+      "bytes": 139546,
+      "sha256": "0e355403c852184999d2c788acd9aa42d7b94088b05a14da5f1bc7f9f16d96dd",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-result-light-en.png",
@@ -244,9 +244,9 @@
         2080,
         820
       ],
-      "bytes": 122929,
-      "sha256": "4922313be0fb91cf185673a10189926d13c099db3901b0e8c3470d0ff30ca76e",
-      "date": "2026-12-02"
+      "bytes": 126724,
+      "sha256": "70921699bd3e2559c3058f507c27adbeba01274b65f4a8b5b35cb120b947497c",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-result-light-pt-BR.png",
@@ -257,9 +257,9 @@
         2080,
         820
       ],
-      "bytes": 137297,
-      "sha256": "e567eb66a481e88d5fad71d40ca3ac59a0f634983efb63ef272f9d764175a991",
-      "date": "2026-12-02"
+      "bytes": 141053,
+      "sha256": "018a637efdde45d22ea4ff50f31217be871245953d68aaba3f6141ec241297b0",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-dark-en.png",
@@ -270,9 +270,9 @@
         2080,
         1460
       ],
-      "bytes": 165870,
-      "sha256": "d0826ec2f109715b55c4caa987662828756c75546f95766d62d08adeb4f061e1",
-      "date": "2026-12-02"
+      "bytes": 169304,
+      "sha256": "3fd42848734b08f31c28753018dd071e8ca4de0f1454173ffcac291be01f262f",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-dark-pt-BR.png",
@@ -283,9 +283,9 @@
         2080,
         1460
       ],
-      "bytes": 184004,
-      "sha256": "f112d897eadf05ac3455683813ceba66398b625a249557f881595304f9ec76a8",
-      "date": "2026-12-02"
+      "bytes": 187340,
+      "sha256": "95f2e1481ca7698008087289c43aea7800aa4e0d6ca7b7ee0db2e57953a2efbb",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-light-en.png",
@@ -296,9 +296,9 @@
         2080,
         1460
       ],
-      "bytes": 168116,
-      "sha256": "8f59711e43953a62aac9de9f53b883a12fea139e9c8b5b5baeeb250d28054f9b",
-      "date": "2026-12-02"
+      "bytes": 171575,
+      "sha256": "003770ff697100507dd31afc6a5eca35911b3627216ea1dc085922b51b09112e",
+      "date": "2026-12-29"
     },
     {
       "file": "assets/readme/orca_organizer-screen-advanced-light-pt-BR.png",
@@ -309,9 +309,9 @@
         2080,
         1460
       ],
-      "bytes": 186309,
-      "sha256": "0e0892043b57e1181d6736d4fbfcf591570ca8f9f9a693861056a5b429d4ccd9",
-      "date": "2026-12-02"
+      "bytes": 189822,
+      "sha256": "6dfa8642e9228d77adb4f77deec3dc5663976f78a4252da775f07bbf7e09b764",
+      "date": "2026-12-29"
     }
   ],
   "sources": [
@@ -321,8 +321,8 @@
         1672,
         941
       ],
-      "bytes": 1721079,
-      "sha256": "5ba3fb68e36008af755809257bff285e97c0a1ebd330e309f2692d1dfa8251f4"
+      "bytes": 1485381,
+      "sha256": "f004e26e06ac644ecd6de04fbad32ba7b0d4702fc5badd0e247ce185f2740539"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-01-shape-en.png",
@@ -330,8 +330,8 @@
         1672,
         941
       ],
-      "bytes": 1730216,
-      "sha256": "0d2252b81afb34385ba0656fb6d385297f5cbd45ba1fe1c3e08a234535eed69e"
+      "bytes": 1494555,
+      "sha256": "ce3a1a32ed0161088bf4bdc77f1d2e33db40c7edfdb0f6e4ff4432f0d727962c"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-01-shape-pt-BR.png",
@@ -339,8 +339,8 @@
         1672,
         941
       ],
-      "bytes": 1826117,
-      "sha256": "81d117d6892d22fefaa79b45e38bef53b2a327909177b95bda36a5538399a2a2"
+      "bytes": 1567434,
+      "sha256": "7f9d8360924fa0b46b3c398d2ca6fb4d30b626518ac257b55865e3d50f3d3895"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-02-fill-en.png",
@@ -348,8 +348,8 @@
         1672,
         941
       ],
-      "bytes": 1679236,
-      "sha256": "b6a7f99f76f34bbcc730caf994b03c1767e19f93025a62b53a4ecc7f18b8f403"
+      "bytes": 1436661,
+      "sha256": "bb77c0b0de0f9ff239049337125894d3ed82c1062501ebdd6310592bc6914fa2"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-02-fill-pt-BR.png",
@@ -357,8 +357,8 @@
         1672,
         941
       ],
-      "bytes": 1658778,
-      "sha256": "407e786eb201b291ba96694c9822c9767910807cf9dc71302af6cbac047d5796"
+      "bytes": 1412232,
+      "sha256": "427d58ea3c5f8737779ca32e0afc632cbdeffc2c6a6b5ab22e2af6e6af2b914a"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-03-spacing-en.png",
@@ -366,8 +366,8 @@
         1672,
         941
       ],
-      "bytes": 1731178,
-      "sha256": "8f4dbccd6cc3d927350ba6cc33ed63a541fb9ac654a6c94762786c710cbe86ad"
+      "bytes": 1487823,
+      "sha256": "9be67c036b00b7a8b0492ec1277f170bbc2245e79c9d81523f9dbd33a0973a4b"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-03-spacing-pt-BR.png",
@@ -375,8 +375,8 @@
         1672,
         941
       ],
-      "bytes": 1774053,
-      "sha256": "92a6b977dbe587f5537e551c7d96fa07f47a6accddabeb588d6a9fb2bea8d79a"
+      "bytes": 1523788,
+      "sha256": "b71c5b8194e123ede6e5873667b22f04458c82cd74f89f6a19910b936453cc55"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-04-review-en.png",
@@ -384,8 +384,8 @@
         1672,
         941
       ],
-      "bytes": 1686089,
-      "sha256": "29041659ce388b31ffcbeb034d32a48e9c9c7bd1e22fef442b9acb28fa2b8897"
+      "bytes": 1439462,
+      "sha256": "d4d48d6ac62d9102f984e0df52b9e2af579b5aa937ef2e090ead8c35a2d4db40"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-feature-04-review-pt-BR.png",
@@ -393,8 +393,8 @@
         1672,
         941
       ],
-      "bytes": 1699857,
-      "sha256": "0113cd50e73af6fd14bda50ff62f5d4267dd46147157838c92089d75664bfb59"
+      "bytes": 1460272,
+      "sha256": "cb6589fb2d7c18ca93d35cf4dbf16fdf991ca2a547f957f015319bbef6bd23e2"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-hero-dark-en.png",
@@ -402,8 +402,8 @@
         1672,
         941
       ],
-      "bytes": 1704005,
-      "sha256": "dbabb9925a8c1fb13389331e7944a718aa12b7a5f0eaeac2e2c142b4f1670aac"
+      "bytes": 1459632,
+      "sha256": "eaee28682f17ea19c30e75a4526520d7366ebf308a211a3531975fcf93012780"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-hero-dark-pt-BR.png",
@@ -411,8 +411,8 @@
         1672,
         941
       ],
-      "bytes": 1701083,
-      "sha256": "268562d8c3e0bfc3d4a7a52df2093561dc415ae2ddc80d7381796ebf90c104b1"
+      "bytes": 1462346,
+      "sha256": "fba6463f89ff4dd280ee17709f984cb8a6b2b676627520ac1ddfdc1484264f10"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-hero-light-en.png",
@@ -420,8 +420,8 @@
         1672,
         941
       ],
-      "bytes": 1659353,
-      "sha256": "4102a6e9b2558ee4d7b9a2b9b95c3f354ab81d44f202ddbd26dc960730c14c27"
+      "bytes": 1427093,
+      "sha256": "cd2de86d97369588895ab2ae24d024f812a3c6ce358074dbbb7d40ec5bf1b90e"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-hero-light-pt-BR.png",
@@ -429,8 +429,8 @@
         1672,
         941
       ],
-      "bytes": 1695850,
-      "sha256": "dbdeb8189ebf8819a1a0b5b51602749fca70a24468792eaecc1d93f1868f3dd1"
+      "bytes": 1461041,
+      "sha256": "7089e72d374c54f1b033996cca8ef529b264d510a98a71d42118bf8cb705d5b3"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-main-square-en.png",
@@ -438,8 +438,8 @@
         1254,
         1254
       ],
-      "bytes": 1805633,
-      "sha256": "3ac9e16f83998f79b5886cf0997ddb62e8e1fd701203481b87fc7ed3f5345e02"
+      "bytes": 1543800,
+      "sha256": "05f2afbcaab23f2f6324b35ab7723284f2023238ecb43d710b851e9ab5da246d"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-social-preview-en.png",
@@ -447,8 +447,8 @@
         1774,
         887
       ],
-      "bytes": 1799209,
-      "sha256": "a9c84495da4e9340729ee1ea07d60d915abd913614685ddeab8923886a9fdf01"
+      "bytes": 1552002,
+      "sha256": "f85ee839e93d0536e083b5486c47b7be15ebd61ee46d134baa8414832a02f82b"
     },
     {
       "file": "assets/marketing/source/orca_organizer-workshop-tile.png",
@@ -465,8 +465,8 @@
         2080,
         1460
       ],
-      "bytes": 163672,
-      "sha256": "48504d372e4fb5c24256820ff2abc781a961ef8926d0a34c04fc730321caafbb"
+      "bytes": 166781,
+      "sha256": "d28be7c9f906eafc52339f0b16a636846e95a8db3e8b8de19a174c6e5ee83027"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-en.png",
@@ -474,8 +474,8 @@
         1580,
         1522
       ],
-      "bytes": 160970,
-      "sha256": "f04517a834acd29ee750a9a95fded0d4660560b338900488e936d0a33cec6fd5"
+      "bytes": 164414,
+      "sha256": "4329bbec1103731d563e1fe87f5ab262b9652873dce7ae0707852f85006cda39"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-pt-BR-wide.png",
@@ -483,8 +483,8 @@
         2080,
         1460
       ],
-      "bytes": 181151,
-      "sha256": "923c49d5bcb7ce81884859bd3bb52419eed2c2d31c058f567232ef8197090831"
+      "bytes": 184511,
+      "sha256": "0e5ca5f9ddcfa6394e31db720daab03a4b53afd4bac1fa8212bd68ee4643c59b"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-pt-BR.png",
@@ -492,8 +492,8 @@
         1580,
         1522
       ],
-      "bytes": 176128,
-      "sha256": "2985abb803105b39ee99d0b6e38003cf3b26457f9854a968e547b8ad550d114c"
+      "bytes": 179148,
+      "sha256": "db9c87e3ef28269a4f22ff747db54346d21ead059a09567144077d54d4b042fd"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-light-en-wide.png",
@@ -501,8 +501,8 @@
         2080,
         1460
       ],
-      "bytes": 165708,
-      "sha256": "ad2f77034bfcc2ca9c891d4e8fa0bc51b4fb95e97c36fa441dc3fd8dc32499a4"
+      "bytes": 168916,
+      "sha256": "e96ef551ba9868a570fbfe9e0222deaac2f269a4215fe7783a5881772fa42411"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-light-pt-BR-wide.png",
@@ -510,8 +510,8 @@
         2080,
         1460
       ],
-      "bytes": 183422,
-      "sha256": "f5ea58cb700d79b07afa3442ace917aa199de3c3b85fb5ec8722787ccafdfe1c"
+      "bytes": 186953,
+      "sha256": "6ac75720b92a4a5fc527bc993c85ed10c837f4ec9cb3fbcac12bbc33387b3285"
     },
     {
       "file": "assets/marketing/source/screens/screen-arranged-dark-en.png",
@@ -519,8 +519,8 @@
         1400,
         1348
       ],
-      "bytes": 106547,
-      "sha256": "9c53ae093c732b145fe93b8d3d2cbd08a1c552bd54b3692f97fbe0e1c8076285"
+      "bytes": 110595,
+      "sha256": "e22d5c74cf5e9c782dc1de3d1a26ab61113a4e168bb1bd0235c855fc3e1bf633"
     },
     {
       "file": "assets/marketing/source/screens/screen-arranged-dark-pt-BR.png",
@@ -528,8 +528,8 @@
         1400,
         1348
       ],
-      "bytes": 120159,
-      "sha256": "a2b3351a4e10b56d63745c3d32ab3aa92df2d21b90b4c13eadb0b6dd17b199b3"
+      "bytes": 124297,
+      "sha256": "684a6e64e88b71c32de2cedaf1b0ae9014f71dba678f92e53626230e9a398134"
     },
     {
       "file": "assets/marketing/source/screens/screen-filled-dark-en-wide.png",
@@ -537,8 +537,8 @@
         2080,
         820
       ],
-      "bytes": 119236,
-      "sha256": "0b9b2859dc4c6a02b8023f3e8ae09c15e781b5b45382aab39e59382913863313"
+      "bytes": 122947,
+      "sha256": "8118bcdcb1b0a2f895e2f8f69561ec27b4bee34bcb2b8a8beb12a7b4246bb6c5"
     },
     {
       "file": "assets/marketing/source/screens/screen-filled-dark-en.png",
@@ -546,8 +546,8 @@
         1400,
         1348
       ],
-      "bytes": 126565,
-      "sha256": "46f5ba6a6db473d8aa446918f68ec21ff03dadc3dd36e3998ae4c2921de7bc73"
+      "bytes": 130193,
+      "sha256": "b8e8703a13b903a09877560f31346679903f232ada28efb3fe0a87c9a6287fac"
     },
     {
       "file": "assets/marketing/source/screens/screen-filled-dark-pt-BR-wide.png",
@@ -555,8 +555,8 @@
         2080,
         820
       ],
-      "bytes": 132681,
-      "sha256": "776dec579376c2ab0fbf4c6683131eb66bab306be37c4b4e9f27e51c54af2a89"
+      "bytes": 136090,
+      "sha256": "bc4ad55f8b6950c207ee7015d9c64ed743d16b11b53fed69ea490ed08a4f7832"
     },
     {
       "file": "assets/marketing/source/screens/screen-filled-light-en-wide.png",
@@ -564,8 +564,8 @@
         2080,
         820
       ],
-      "bytes": 119976,
-      "sha256": "45f43ef05a11200f04224a3d0c52d8cd40170308d3099f6b133f1fb7d4409606"
+      "bytes": 123835,
+      "sha256": "53b90b61cb22b049a4769bc958374125c879c54e412d9150c413767414d309ad"
     },
     {
       "file": "assets/marketing/source/screens/screen-filled-light-pt-BR-wide.png",
@@ -573,8 +573,8 @@
         2080,
         820
       ],
-      "bytes": 133564,
-      "sha256": "81feffa356e15fc9462a6df172ce4b33cd5f218766dc7c9bb7be49218e26f838"
+      "bytes": 137012,
+      "sha256": "bd11faae537019958b57ab7f2b856295d3074e8ceae89e46fb4e0d25a4902561"
     },
     {
       "file": "assets/marketing/source/screens/screen-filling-dark-en.png",
@@ -582,8 +582,8 @@
         1400,
         1348
       ],
-      "bytes": 81799,
-      "sha256": "935b828a8ef7b8003002538e8d98ca3185a15ce560a4ee87f332d83b43b24d8b"
+      "bytes": 85201,
+      "sha256": "e33f15fcba955148369c3f77a1befa9ff5937d1dc5b94fa3fe374df767f9a396"
     },
     {
       "file": "assets/marketing/source/screens/screen-filling-dark-pt-BR.png",
@@ -591,8 +591,8 @@
         1400,
         1348
       ],
-      "bytes": 89161,
-      "sha256": "d0b15bed109a6e3f1e1f983560cfdecc4078992f6de09c961eafa787d7d5c8f3"
+      "bytes": 92553,
+      "sha256": "be463ea95e20f4527d807e2f2080b85ce730ccfee56a5b8a3245dfca1f7d777e"
     },
     {
       "file": "assets/marketing/source/screens/screen-form-dark-en-medium.png",
@@ -600,8 +600,8 @@
         920,
         886
       ],
-      "bytes": 48788,
-      "sha256": "12afb2d8fad76a621e108ba8af133882631dca09f0d29187902de903174ce346"
+      "bytes": 52645,
+      "sha256": "8820518b938efd7f8685ea89a1242c3eeed9c1eaf6ab1496ef0145933d8afa9a"
     },
     {
       "file": "assets/marketing/source/screens/screen-form-dark-en-small.png",
@@ -609,8 +609,8 @@
         840,
         828
       ],
-      "bytes": 48423,
-      "sha256": "a9cff980f2facb3a164a14c4d52dfe2d7d795cb9644599c89120f57aa5ce144d"
+      "bytes": 52347,
+      "sha256": "876243703cdb0d983060a568899e8665d36011a7d36af9ab5bd7eb447f364da8"
     },
     {
       "file": "assets/marketing/source/screens/screen-form-dark-pt-BR-medium.png",
@@ -618,8 +618,8 @@
         920,
         886
       ],
-      "bytes": 53105,
-      "sha256": "9e4bc11a5e3575c24a4a4d4f46b0cd899bbbd9d58d9ce4b2e4d9d3b13288437b"
+      "bytes": 56781,
+      "sha256": "04ab194f8c73cebe4887a03ecff90abd7b09c82ad16c011f8c35fadb2252aae4"
     },
     {
       "file": "assets/marketing/source/screens/screen-form-light-en-medium.png",
@@ -627,8 +627,8 @@
         920,
         886
       ],
-      "bytes": 48870,
-      "sha256": "111729550fceb6398b359f102a0bf486cc3bc52f2b73c5935f1b605d1dfa31fc"
+      "bytes": 52814,
+      "sha256": "cd6da079ae0ee2de3e4b55f72b279ed69e31071b5510683ad8c8ff847b4a53d8"
     },
     {
       "file": "assets/marketing/source/screens/screen-form-light-pt-BR-medium.png",
@@ -636,8 +636,8 @@
         920,
         886
       ],
-      "bytes": 53247,
-      "sha256": "9d09a693b27f890d6e022014f9cd841a44345fbe0d93a3c09964c01888612adc"
+      "bytes": 57022,
+      "sha256": "7838ee720f9e5ab2986e29752dd7a9aa7f9abf9f0be6a7d685ce6666fc53c0ea"
     },
     {
       "file": "assets/marketing/source/screens/screen-outlines-dark-en.png",
@@ -645,8 +645,8 @@
         1400,
         1348
       ],
-      "bytes": 83771,
-      "sha256": "61492a9d11a60e75afeb616627969f126c5b6106ebd5f581f024fbb889cf29ae"
+      "bytes": 87177,
+      "sha256": "bb0032e26fec85b8ef285e7e3cec8107d8d6db5cd5a5eb931f33df6bc7fc1836"
     },
     {
       "file": "assets/marketing/source/screens/screen-outlines-dark-pt-BR.png",
@@ -654,8 +654,8 @@
         1400,
         1348
       ],
-      "bytes": 90166,
-      "sha256": "473c3f715cfa43db2f6cb50507e13c48b8a7fef9567fc4cd17d75a4262b31fed"
+      "bytes": 93473,
+      "sha256": "df65d9f680c50e411c9a94ac43d94e1784bbab011572b01de1965d514ec3f770"
     }
   ]
 }

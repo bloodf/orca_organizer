@@ -1222,7 +1222,7 @@ describe('structure and accessibility', () => {
     expect(panel.q('#req')).toBeNull(); // nothing is missing: no Requirements section
     for (const id of ['adv', 'help']) expect(panel.q(`#${id} > summary svg`), id).not.toBeNull(); // both disclosures turn the same chevron
     expect(panel.q('#go svg')).not.toBeNull(); // the actions carry their icons
-    expect(panel.q('.oui-appbar-mark svg')).not.toBeNull();
+    expect(panel.q<HTMLImageElement>('.oui-appbar-mark img')?.src).toMatch(/^data:image\/png;base64,/);
     expect(panel.q('#status')!.getAttribute('role')).toBe('status');
     expect(panel.q('#status')!.getAttribute('aria-live')).toBe('polite');
     const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);

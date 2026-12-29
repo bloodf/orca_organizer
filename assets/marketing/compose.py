@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SRC = HERE / "source"
-DATE = "2026-12-02"
+DATE = "2026-12-29"
 ID = "orca_organizer"
 LANGS = ("en", "pt-BR")
 
@@ -147,7 +147,7 @@ def main():
     used = sorted({e["source"] for e in exports} | {e["screenshot"] for e in exports if e["screenshot"]})
     sources = [{"file": f, **describe(ROOT / f)} for f in used]
     manifest = {
-        "note": "Generated marketing artwork (2026-11-16 set, native pixels in source/) with screenshots of the built page "
+        "note": "Generated marketing artwork (2026-11-16 set with the updated Organizer icon, native pixels in source/) with screenshots of the built page "
                 "(mock host, made-up data, never OrcaSlicer itself) from render-screens.mjs. Exports are written by compose.py.",
         "exports": exports,
         "sources": sources,

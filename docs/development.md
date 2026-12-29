@@ -6,7 +6,7 @@ in [how-it-works.md](how-it-works.md); releasing is in [release.md](release.md).
 ## Panel source
 
 The Organizer tab and the Script's dock panel are one Vue 3 + Tailwind CSS 4 app in `ui/` (see
-`ui/README.md`), built on the shared Orca UI foundation (version pinned in `ui/package.json`; OrcaSlicer's neutral surfaces; sky only on the mark and the open tab). The plugin stays a single `.py` file: `cd ui && npm ci --ignore-scripts && npm run build`
+`ui/README.md`), built on the shared Orca UI foundation (version pinned in `ui/package.json`). The plugin stays a single `.py` file: `cd ui && npm ci --ignore-scripts && npm run build`
 compiles the app into one offline HTML file and embeds it in `shape_arrange.py` (`PANEL_HTML`).
 Editing `ui/src` without rebuilding is caught by CI and by `tests/test_panel_js.py`.
 
@@ -65,6 +65,7 @@ from its pixels, puts the matching screenshot into it, exports the listing sizes
 `assets/marketing/asset-manifest.json` (source, operation, size, bytes, hash, date). Every export stays under
 2 MB. The screenshots show the panel, not OrcaSlicer's 3D view.
 
-The plugin icon is the listing tile (`assets/orca-cloud/orca_organizer-tile.png`). `assets/icon.png` is the tile at
-256x256 and is attached to every release; the Organizer tab's icon is the tile at 40x40 RGBA (white surround transparent), embedded in
-`shape_arrange.py` as `ICON_PNG` and written to the storage folder when OrcaSlicer asks for it.
+The vector icon is `assets/orca_organizer-icon.svg`. The generator copies the supplied 512×512 PNG unchanged to
+`assets/orca-cloud/orca_organizer-tile.png`. Releases include the 256×256 version at `assets/icon.png`.
+The panel header inlines `assets/orca_organizer-mark-40.png`. The same 40×40 RGBA image is embedded in
+`shape_arrange.py` as `ICON_PNG` and written to plugin storage when OrcaSlicer requests the tab icon.
