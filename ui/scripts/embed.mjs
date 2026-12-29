@@ -22,14 +22,28 @@ const MESH_END = '# <<< MESH_PY';
 const foundationDir = resolve(root, 'node_modules', '@orca-plugins', 'ui-foundation');
 const check = process.argv.includes('--check');
 // The page carries third-party code and the Manrope font: their notices travel with the one shipped .py file.
-const licenseDir = resolve(root, 'node_modules', '@orca-plugins', 'ui-foundation', 'licenses');
+const licenseDir = resolve(foundationDir, 'licenses');
 const notices = [];
-for (const name of (await readdir(licenseDir)).filter((f) => f.endsWith('.txt')).sort()) {
-  const text = (await readFile(resolve(licenseDir, name), 'utf8')).replace(/\r\n/g, '\n').trimEnd();
-  notices.push(`# ---- ${name.replace(/\.txt$/, '')} (@orca-plugins/ui-foundation/licenses/${name})`, ...text.split('\n').map((l) => (l ? `# ${l}` : '#')));
+async function notice(label, source, path) {
+  const text = (await readFile(path, 'utf8')).replace(/\r\n/g, '\n').trimEnd();
+  if (!text) throw new Error(`Empty licence: ${path}`);
+  notices.push(`# ---- ${label} (${source})`, ...text.split('\n').map((l) => (l ? `# ${l}` : '#')));
 }
+for (const name of (await readdir(licenseDir)).filter((f) => f.endsWith('.txt')).sort()) {
+  await notice(name.slice(0, -4), `@orca-plugins/ui-foundation/licenses/${name}`, resolve(licenseDir, name));
+}
+notices.push('# Licences for the Foundation and Organizer');
+await notice('Orca-UI-Foundation.txt', '@orca-plugins/ui-foundation/LICENSE', resolve(foundationDir, 'LICENSE'));
+await notice('GPL-3.0-or-later.txt', 'Organizer/LICENSE', resolve(root, '..', 'LICENSE'));
 
 const html = await readFile(htmlPath);
+const page = html.toString('utf8');
+const icon = await readFile(resolve(root, '..', 'assets', 'orca_organizer-mark-40.png'), 'base64');
+const prefix = 'data:image/png;base64,';
+const offset = page.indexOf(prefix + icon);
+if (!icon || offset < 0 || offset !== page.lastIndexOf(prefix + icon)) throw new Error('Expected exactly one Organizer icon');
+// Python slices count Unicode code points, not UTF-16 code units.
+const start = Array.from(page.slice(0, offset + prefix.length)).length;
 // OrcaSlicer on Windows shows the page in WebView2, which renders a page over 2 MiB of base64 (1,572,864 bytes) blank.
 const PAGE_LIMIT = Math.floor(1_572_864 * 0.9); // bytes of UTF-8, with 10% headroom
 if (html.length > PAGE_LIMIT) {
@@ -38,12 +52,14 @@ if (html.length > PAGE_LIMIT) {
 }
 const sha = createHash('sha256').update(html).digest('hex');
 // JSON string syntax is valid Python string syntax: quotes, backslashes and control characters come out escaped.
-const lines = html.toString('utf8').split(/(?<=\n)/).map((l) => `    ${JSON.stringify(l)}`).join('\n');
+const lines = page.split(/(?<=\n)/).map((l) => `    ${JSON.stringify(l)}`).join('\n');
 const block = `${BEGIN}
 # Third-party notices for the code and font bundled in PANEL_HTML (Vue, Reka UI, Tailwind CSS, clsx,
 # tailwind-merge, Floating UI, VueUse, TanStack Virtual, aria-hidden, ohash, Lucide icons, Manrope font).
 # They ship inside this file because the page does.
 ${notices.join('\n')}
+ICON_START = ${start}
+ICON_END = ${start + icon.length}
 PANEL_HTML_SHA256 = "${sha}"
 PANEL_HTML = (
 ${lines}

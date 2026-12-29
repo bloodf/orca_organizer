@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,10 +169,51 @@ def test_shipped_file_carries_the_bundled_licence_notices():
              "TanStackVirtual", "Vue", "VueUse")
     licenses = UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "licenses"
     assert tuple(sorted(p.stem for p in licenses.glob("*.txt"))) == names, "the foundation's notices changed"
-    assert tuple(re.findall(r"^# ---- (\S+) ", block, re.M)) == names
-    for name in names:  # verbatim, line by line
-        text = (licenses / f"{name}.txt").read_text(encoding="utf-8").rstrip()
-        assert "\n".join(("# " + l) if l else "#" for l in text.splitlines()) in block, name
+    sources = {name: licenses / f"{name}.txt" for name in names}
+    sources.update({"Orca-UI-Foundation.txt": licenses.parent / "LICENSE", "GPL-3.0-or-later.txt": ROOT / "LICENSE"})
+    notices = block.split("ICON_START =", 1)[0]
+    assert tuple(re.findall(r"^# ---- (\S+) ", notices, re.M)) == tuple(sources)
+    for name, source in sources.items():
+        text = source.read_text(encoding="utf-8").rstrip()
+        body = "\n".join(("# " + line) if line else "#" for line in text.split("\n")) + "\n"
+        assert notices.count(body) == 1 and notices.split(f"# ---- {name} ", 1)[1].split("\n", 1)[1].startswith(body), name
+
+
+def test_embed_checks_icon_and_licence_sources():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        ui = root / "ui"
+        foundation = Path("node_modules/@orca-plugins/ui-foundation")
+        for name in ("scripts/embed.mjs", foundation / "package.json", foundation / "LICENSE", foundation / "python/mesh.py"):
+            (ui / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(UI / name, ui / name)
+        shutil.copytree(UI / foundation / "licenses", ui / foundation / "licenses")
+        (root / "assets").mkdir()
+        (root / "assets/orca_organizer-mark-40.png").write_bytes(sa.ICON_PNG)
+        shutil.copy(ROOT / "LICENSE", root)
+        script = Path(shutil.copy(ROOT / "shape_arrange.py", root))
+        page = ui / "dist/index.html"
+        page.parent.mkdir()
+        icon = "data:image/png;base64," + base64.b64encode(sa.ICON_PNG).decode()
+
+        def embed(*args):
+            return subprocess.run([tool("node"), "scripts/embed.mjs", *args], cwd=ui, capture_output=True, text=True)
+
+        for invalid in ("", icon + icon):
+            page.write_text(invalid)
+            assert "Expected exactly one Organizer icon" in embed().stderr
+        page.write_text("😀" + icon, encoding="utf-8")
+        assert embed().returncode == embed("--check").returncode == 0
+        generated = script.read_text(encoding="utf-8")
+        assert f"ICON_START = {1 + len('data:image/png;base64,')}\n" in generated
+        for source in (root / "LICENSE", ui / foundation / "LICENSE"):
+            original = source.read_bytes()
+            source.write_bytes(original.split(b"\n", 1)[1])
+            assert "stale" in embed("--check").stderr
+            source.unlink()
+            assert embed().returncode != 0
+            source.write_bytes(original)
+        assert generated == script.read_text(encoding="utf-8")
 
 
 def test_embedded_mesh_is_the_pinned_foundation_copy():
@@ -243,6 +285,7 @@ if __name__ == "__main__":
     test_embedded_page_is_offline_and_needs_no_unsafe_eval()
     test_expanded_details_grow_with_the_page()
     test_shipped_file_carries_the_bundled_licence_notices()
+    test_embed_checks_icon_and_licence_sources()
     test_embedded_mesh_is_the_pinned_foundation_copy()
     test_vue_component_tests_pass()
     print("ok")
