@@ -312,6 +312,17 @@ def test_screen_falls_back_to_every_angle():
     assert len(sa._screen(shapes, free, None)) <= sa.SCREEN_KEEP + 1
 
 
+def test_group_weight_ties_keep_original_order_and_distinguish_rotations():
+    originals = [make_item(i, "L40", (30 + i, 20), i % 2 * 90)[0] for i in range(4)]
+    shape = sa._shapes(originals[0], sa.Params(step=0))[1]
+    entries = [(it, sa._center(it), shape) for it in originals]
+    group = sa._largest_group(entries, sa.Params())
+    assert [it.index for it, _, _ in group] == [0, 2]
+    assert not sa._largest_group(entries[:2], sa.Params())
+    assert sa._largest_group(entries[:2], sa.Params(fill=True))[0] is entries[0]
+    assert not sa._largest_group([], sa.Params(fill=True))
+
+
 def test_long_loops_reach_cancellation_checkpoints():
     """Measuring 360 outlines and screening 360 angles must reach the progress callback (the
     cancellation point) between its own messages, and an exception there aborts the run."""
@@ -556,6 +567,7 @@ if __name__ == "__main__":
     test_fft_dilation_is_identical_to_the_shift_loop()
     test_screen_falls_back_to_every_angle()
     test_footprint_covers_the_exact_rotated_part()
+    test_group_weight_ties_keep_original_order_and_distinguish_rotations()
     test_long_loops_reach_cancellation_checkpoints()
     test_exact_spacing_is_kept_with_less_excess()
     test_narrow_corridor_at_an_odd_angle_fits()

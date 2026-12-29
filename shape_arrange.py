@@ -182,12 +182,9 @@ def _number(value, name: str, minimum: float = 0.0, strict: bool = False) -> flo
         bound = f" {'>' if strict else '>='} {minimum:g}" if math.isfinite(minimum) else ""
         message = f"{name} must be a finite number{bound}, got {value!r}"
         # the page explains these causes by name; project settings keep the raw text
-        if name == "spacing":
-            raise PlanError(message, "bad_number", name=name, minimum=minimum, strict=strict)
-        if name == "step":
-            raise PlanError(message, "bad_step", name=name, minimum=minimum, strict=strict)
-        if name == "res":
-            raise PlanError(message, "bad_res", name=name, minimum=minimum, strict=strict)
+        code = {"spacing": "bad_number", "step": "bad_step", "res": "bad_res"}.get(name)
+        if code:
+            raise PlanError(message, code, name=name, minimum=minimum, strict=strict)
         raise ValueError(message)
     return v
 
@@ -269,10 +266,15 @@ class Item:
 
 # ---- 3MF reading
 
-def _mat_from_3mf(s: str | None) -> np.ndarray:
+def _mat_from_3mf(s: str | None, oid=None) -> np.ndarray:
     m = np.eye(4)
-    if s:
-        a = [float(v) for v in s.split()]
+    if s is not None:
+        try:
+            a = [float(v) for v in s.split()]
+        except ValueError:
+            a = []
+        if len(a) != 12 or not all(map(math.isfinite, a)):
+            raise ValueError(f"object {oid}: transform needs 12 finite numbers")
         m[:3, :3] = np.array(a[:9]).reshape(3, 3).T
         m[:3, 3] = a[9:12]
     return m
@@ -355,11 +357,22 @@ def _xml(text: str | bytes) -> ET.Element:
 SUPPORTED_UNIT = "millimeter"
 
 
-def _mesh_arrays(mesh: ET.Element):
+def _checked(rows, tick):
+    for i, row in enumerate(rows):
+        if tick and i % 512 == 0:
+            tick()
+        yield row
+
+
+def _mesh_arrays(mesh: ET.Element, tick):
     verts = np.array([[float(v.get("x")), float(v.get("y")), float(v.get("z"))]
-                      for v in mesh.iter(CORE + "vertex")], dtype=float).reshape(-1, 3)
+                      for v in _checked(mesh.iter(CORE + "vertex"), tick)], dtype=float).reshape(-1, 3)
     tris = np.array([[int(t.get("v1")), int(t.get("v2")), int(t.get("v3"))]
-                     for t in mesh.iter(CORE + "triangle")], dtype=np.int64).reshape(-1, 3)
+                     for t in _checked(mesh.iter(CORE + "triangle"), tick)], dtype=np.int64).reshape(-1, 3)
+    if not np.isfinite(verts).all():
+        raise ValueError("non-finite vertex")
+    if tris.size and (tris.min() < 0 or tris.max() >= len(verts)):
+        raise ValueError("triangle index out of bounds")
     return verts, tris
 
 
@@ -564,7 +577,7 @@ class Package:
                 excludes += [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in strips if a < c and b < d]
         return bed, excludes
 
-    def _item_spans(self):
+    def _item_spans(self, tick=None):
         """Pair each parsed build item with its start tag for byte-preserving edits."""
         if self._spans is not None:
             return self._spans
@@ -578,7 +591,7 @@ class Package:
         tags = list(re.finditer(rf"""<{re.escape(b[1])}item\b(?:[^"'<>]|"[^"]*"|'[^']*')*>""", b[0]))
         nodes = self._tree(self.main_name).findall(CORE + "build/" + CORE + "item")
         spans = []
-        for tag, node in zip(tags, nodes):
+        for tag, node in _checked(zip(tags, nodes), tick):
             keys = ("objectid", "transform", "printable")
             attrs = "".join(m[0] for m in ATTR_RE.finditer(tag[0]) if m[1] in keys)
             if ET.fromstring("<x" + attrs + "/>").attrib != {k: node.get(k) for k in keys if k in node.attrib}:
@@ -589,18 +602,20 @@ class Package:
         self._spans = spans
         return spans
 
-    def items(self) -> list[Item]:
+    def items(self, tick=None) -> list[Item]:
         out = []
-        for i, (_, _, node) in enumerate(self._item_spans()):
+        for i, (_, _, node) in enumerate(self._item_spans(tick)):
+            if tick:
+                tick()
             oid = node.get("objectid")
-            item = Item(i, oid, _mat_from_3mf(node.get("transform")),
+            item = Item(i, oid, _mat_from_3mf(node.get("transform"), oid),
                         name=self.settings["names"].get(oid, f"object {oid}"),
                         printable=_flag(node.get("printable", "1"), "printable"))
-            self._collect(self.main_name, oid, item.transform, item.parts, oid, item=item)
+            self._collect(self.main_name, oid, item.transform, item.parts, oid, tick, item=item)
             out.append(item)
         return out
 
-    def _collect(self, file, oid, mat, parts, top_oid, part_id=None, item=None):
+    def _collect(self, file, oid, mat, parts, top_oid, tick, part_id=None, item=None):
         obj = self._object(file, oid)
         mesh = obj.find(CORE + "mesh")
         if mesh is not None:
@@ -610,16 +625,22 @@ class Package:
                     slots = self.settings["filaments"].get(top_oid, {})
                     item.filaments.add(_whole(slots.get(part_id or oid, slots.get(None, "1")) or 1, "extruder"))
                     item.painted |= mesh.find(f".//{CORE}triangle[@paint_color]") is not None
-                v, t = _mesh_arrays(mesh)
+                try:
+                    v, t = _mesh_arrays(mesh, tick)
+                except (ValueError, TypeError, OverflowError) as e:
+                    raise ValueError(f"object {oid}: {e}") from e
                 if len(t):
-                    vw = (np.c_[v, np.ones(len(v))] @ mat.T)[:, :3]
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        vw = (np.c_[v, np.ones(len(v))] @ mat.T)[:, :3]
+                    if not np.isfinite(vw).all():
+                        raise ValueError(f"object {oid}: non-finite transformed vertex")
                     parts.append((vw, t))
             return
         comps = obj.find(CORE + "components")
         for c in [] if comps is None else comps.findall(CORE + "component"):
             sub_file = (c.get(PROD + "path") or "").lstrip("/") or file
-            sub_mat = mat @ _mat_from_3mf(c.get("transform"))
-            self._collect(sub_file, c.get("objectid"), sub_mat, parts, top_oid, c.get("objectid"), item)
+            sub_mat = mat @ _mat_from_3mf(c.get("transform"), c.get("objectid"))
+            self._collect(sub_file, c.get("objectid"), sub_mat, parts, top_oid, tick, c.get("objectid"), item)
 
     def write(self, out: Path, new_transforms: dict[int, np.ndarray], added=(), plate: int = 1,
               overwrite: bool = True, *, stage=None):
@@ -735,14 +756,14 @@ def _silhouette(parts) -> np.ndarray:
     return tris[np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) > 1e-12]
 
 
-def _hull_parts(parts) -> list:
+def _hull_parts(parts, tick=None) -> list:
     """`parts` replaced by their XY convex hull as one flat part (monotone chain). Orca checks
     print-by-object clearance between convex hulls, so nesting into a concave notch is refused there."""
     pts = np.unique(np.round(np.concatenate([v[:, :2] for v, _ in parts]), 6), axis=0).tolist()  # sorted by x, y
 
     def chain(seq):
         h = []
-        for x, y in seq:
+        for x, y in _checked(seq, tick):
             while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (y - h[-2][1]) - (h[-1][1] - h[-2][1]) * (x - h[-2][0]) <= 0:
                 h.pop()
             h.append((x, y))
@@ -784,7 +805,7 @@ def _sweeps(p: np.ndarray, q: np.ndarray, poly: np.ndarray) -> np.ndarray:
     return ends + poly[idx]
 
 
-def _base_raster(tris: np.ndarray, fine: float, k: int = 1, slop: np.ndarray | None = None):
+def _base_raster(tris: np.ndarray, fine: float, k: int = 1, slop: np.ndarray | None = None, tick=None):
     """Square L-mode image of `tris` (relative to the part center), the center at the image middle on a corner
     of the k x k pooled cells, sized so any rotation stays inside. Every pixel centered within sqrt(2) of the
     part is set, so a NEAREST rotation still covers the rotated part (sqrt(2)/2 each way). PIL can leave centers
@@ -794,16 +815,22 @@ def _base_raster(tris: np.ndarray, fine: float, k: int = 1, slop: np.ndarray | N
     reach = float(np.abs(slop).max())
     half = int(math.ceil(np.linalg.norm(tris.reshape(-1, 2), axis=1).max() / fine + reach)) + 4
     half += -half % k
+    if tick:
+        tick()
     img = Image.new("L", (2 * half, 2 * half), 0)
     draw = ImageDraw.Draw(img)
     px = tris / fine + half  # PIL pixel i spans [i, i+1): the part center is the image middle
-    for tri in px.tolist():
-        draw.polygon([tuple(q) for q in tri], fill=255)
+    for tri in _checked(px, tick):
+        draw.polygon(list(map(tuple, tri.tolist())), fill=255)
     edges = np.concatenate([px[:, [0, 1]], px[:, [1, 2]], px[:, [2, 0]]])
     edges = np.where((edges[:, 0, 0] > edges[:, 1, 0])[:, None, None], edges[:, ::-1], edges)
     edges = np.unique(np.round(edges, 6).reshape(-1, 4), axis=0).reshape(-1, 2, 2)  # shared edges once
-    for poly in _sweeps(edges[:, 0], edges[:, 1], slop).tolist():
-        draw.polygon([tuple(q) for q in poly], fill=255)
+    for i in range(0, len(edges), 512):
+        if tick:
+            tick()
+        batch = edges[i:i + 512]
+        for poly in _sweeps(batch[:, 0], batch[:, 1], slop).tolist():
+            draw.polygon(list(map(tuple, poly)), fill=255)
     return img, half
 
 
@@ -895,7 +922,7 @@ def _footprint_key(item: Item):
     return item.object_id, item.transform[:3, :3].tobytes()
 
 
-def _shapes(item: Item, p: Params, tick=None):
+def _shapes(item: Item, p: Params, tick=None, diagonal=math.inf):
     """Candidate footprints of an item, one per rotation.
 
     The margin is derived, not stacked: the fine raster (res/4) already covers the part after
@@ -903,9 +930,12 @@ def _shapes(item: Item, p: Params, tick=None):
     exactly the cell offsets that could bring two parts closer than `spacing` (_gap_offsets).
     """
     center = _center(item)
-    tris = _silhouette(item.parts) - center
+    tris = _silhouette(item.parts)
+    if np.ptp(tris.reshape(-1, 2), axis=0).max() > diagonal:
+        return center, []
+    tris -= center
     k = 4  # supersampling: rotate a fine image, then pool k x k blocks into one grid cell
-    base, half = _base_raster(tris, p.res / k, k)
+    base, half = _base_raster(tris, p.res / k, k, tick=tick)
     gap = _gap_offsets(p.spacing / p.res)
     pad = gap.shape[0] // 2
     angles = [0.0]
@@ -927,13 +957,13 @@ def _shapes(item: Item, p: Params, tick=None):
     return center, out
 
 
-def _fine(s: Shape, k: int):
+def _fine(s: Shape, k: int, tick=None):
     """The part of `s` drawn straight at its angle on pixels k times finer than a cell, every pixel it
     touches set (_slop(drawn=True)): (mask, cy, cx), the part's center in mask pixels from its corner."""
     tris, res, _ = s.fine
     a = math.radians(s.angle)
     img, half = _base_raster(tris @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]]),
-                             res / k, slop=_slop(drawn=True))
+                             res / k, slop=_slop(drawn=True), tick=tick)
     m = np.array(img) > 0
     rows, cols = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
     return m[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1], half - rows[0], half - cols[0]
@@ -953,7 +983,7 @@ def _phase(s: Shape, f: np.ndarray, cy: float, cx: float, k: int, gap: np.ndarra
     return Shape(s.angle, raw, _dilate_se(raw, gap), s.pad, (cx + px) / k - c0 + s.pad, (cy + py) / k - r0 + s.pad), r0, c0
 
 
-def _bed_grid(poly, excludes, res, obstacles=(), margin=0.0):
+def _bed_grid(poly, excludes, res, obstacles=(), margin=0.0, tick=None):
     """Blocked-cell grid of the plate. `obstacles` are (K,3,2) plate-local triangles that stay put; `margin` mm
     along the bed edge stays free."""
     xs, ys = zip(*poly)
@@ -967,7 +997,7 @@ def _bed_grid(poly, excludes, res, obstacles=(), margin=0.0):
     for ex in excludes:
         draw.polygon(to_px(ex), fill=0, outline=0)
     for tris in obstacles:
-        for tri in tris.tolist():
+        for tri in _checked(tris, tick):
             draw.polygon(to_px(tri), fill=0, outline=0)
     blocked = ~np.array(img, dtype=bool)
     if margin > 0:  # grow the outside inward; exclusions and obstacles keep their size
@@ -1052,7 +1082,7 @@ def _tick(progress):
     return getattr(progress, "tick", None)
 
 
-def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
+def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None, diagonal=None):
     """Place items largest-first.
 
     Returns ({item.index: (shape, x, y, center)}, [unplaced items], [copies]); copies
@@ -1061,14 +1091,23 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
     if not items:
         return {}, [], []
     progress = _checkpoints(progress)
-    prepared, cache = [], {}
-    for n, it in enumerate(items):
+    if diagonal is None:
+        diagonal = math.hypot(*blocked.shape) * p.res
+    prepared, cache, impossible = [], {}, []
+    for n, it in enumerate(_checked(items, _tick(progress))):
         key = _footprint_key(it)
         if key not in cache:  # identical copies share footprints
             if progress:
                 progress(n, len(items), Phase(f"Footprint {it.name}", "footprint", it.name))
-            cache[key] = _shapes(it, p, _tick(progress))[1]
-        prepared.append((it, _center(it), cache[key]))
+            center, cache[key] = _shapes(it, p, _tick(progress), diagonal)
+        else:
+            center = _center(it)
+        if not cache[key]:
+            impossible.append(it)
+        else:
+            prepared.append((it, center, cache[key]))
+    if not prepared:
+        return {}, impossible, []
     prepared.sort(key=lambda t: -int(t[2][0].raw.sum()))
     placed, failed, bbox, occ = _place(prepared, blocked.astype(float), progress=progress)
     if failed:  # interlocking parts depend on who goes first: one retry with the left-over parts first
@@ -1097,7 +1136,7 @@ def nest(items: list[Item], blocked: np.ndarray, p: Params, progress=None):
             bbox = (min(x for _, x, _ in spots), min(y for _, _, y in spots),
                     max(x + s.kernel.shape[1] for s, x, _ in spots), max(y + s.kernel.shape[0] for s, _, y in spots))
         _center_layout(placed, blocked, bbox, copies)
-    return placed, failed, copies
+    return placed, failed + impossible, copies
 
 
 def _fill(prepared, occ, bbox, progress=None, limit=MAX_COPIES, pattern=None):
@@ -1245,14 +1284,21 @@ LATTICE_FINE_PX = 480        # ... and at most this many fine pixels across the 
 LATTICE_FINE_CELLS = 1 << 24  # ... and on the bed (fine pixels in all)
 
 
-def _lattice_layout(prepared, blocked, p: Params, progress=None):
-    """Tile the largest group of identical parts (same _footprint_key) in a repeating pattern, the rest greedily
-    in the gaps. Returns (placed, failed, copies, bbox) like the greedy pass, or None."""
+def _largest_group(prepared, p):
     groups: dict = {}
     for entry in prepared:
         groups.setdefault(_footprint_key(entry[0]), []).append(entry)
-    group = max(groups.values(), key=lambda g: len(g) * int(g[0][2][0].raw.sum()))
+    group = max(groups.values(), default=[], key=lambda g: len(g) * int(g[0][2][0].raw.sum()))
     if len(group) < 2 and not p.fill:
+        return None
+    return group
+
+
+def _lattice_layout(prepared, blocked, p: Params, progress=None):
+    """Tile the largest group of identical parts (same _footprint_key) in a repeating pattern, the rest greedily
+    in the gaps. Returns (placed, failed, copies, bbox) like the greedy pass, or None."""
+    group = _largest_group(prepared, p)
+    if not group:
         return None
     lead, center, shapes = group[0]
     current = _z_angle(lead.transform)
@@ -1269,10 +1315,9 @@ def _lattice_layout(prepared, blocked, p: Params, progress=None):
     if not found:
         return None
     if len(found) > 1:  # rank the patterns by the group alone: its copies on the pattern and in its gaps
-        solo = [e for e in prepared if any(e is g for g in group)]
-        trials = [_pattern_layout(solo, group, blocked, p, spots, progress) for spots in found]
+        trials = [_pattern_layout(group, group, blocked, p, spots, progress) for spots in found]
         i = max(range(len(found)), key=lambda i: (len(trials[i][0]), len(trials[i][2])))  # ties: the first
-        if len(solo) == len(prepared):
+        if len(group) == len(prepared):
             return trials[i]
         found = [found[i]]
     return _pattern_layout(prepared, group, blocked, p, found[0], progress)
@@ -1281,13 +1326,8 @@ def _lattice_layout(prepared, blocked, p: Params, progress=None):
 def _orthogonal_layout(prepared, blocked, p: Params, progress=None):
     """At most two axis grids as finalists, gaps then filled normally: the densest lattice can drift and spoil
     a row. Pitches and spots use the conservative collision masks; spacing is never relaxed."""
-    if not prepared:
-        return None
-    groups: dict = {}
-    for entry in prepared:
-        groups.setdefault(_footprint_key(entry[0]), []).append(entry)
-    group = max(groups.values(), key=lambda g: len(g) * int(g[0][2][0].raw.sum()))
-    if len(group) < 2 and not p.fill:
+    group = _largest_group(prepared, p)
+    if not group:
         return None
     lead, _, shapes = group[0]
     current = _z_angle(lead.transform)
@@ -1322,7 +1362,7 @@ def _orthogonal_layout(prepared, blocked, p: Params, progress=None):
         valid = ~_hits(occ_f, blocked.shape, s.kernel)
         if not valid.any():
             continue
-        spots = [(s, x, y) for y, x in _lattice_spots(valid, v1, v2)]
+        spots = [(s, x, y) for y, x in _lattice_spots(valid, v1, v2, _tick(progress))]
         trial = _pattern_layout(prepared, group, blocked, p, spots, progress)
         if best is None or (len(trial[0]), len(trial[2])) > (len(best[0]), len(best[2])):
             best = trial
@@ -1346,13 +1386,15 @@ def _pattern_layout(prepared, group, blocked, p: Params, spots, progress=None):
             mine[y + s.pad:y + s.pad + h, x + s.pad:x + s.pad + w] |= s.raw
         return ok
 
-    rest, placed, copies, bbox = list(group), {}, [], None
+    used, placed, copies, bbox = 0, {}, [], None
     for s, x, y in spots[:len(group)]:
         if fits(s, x, y):
-            it, c, _ = rest.pop(0)
+            it, c, _ = group[used]
+            used += 1
             placed[it.index] = (s, x, y, c)
             bbox = _stamp(occ, s, x, y, bbox)
-    others = rest + [e for e in prepared if all(e is not g for g in group)]
+    members = set(map(id, group))
+    others = group[used:] + [e for e in prepared if id(e) not in members]
     more, failed, bbox, occ = _place(others, occ, bbox, progress)  # originals before any copies
     placed.update(more)
     if p.fill and placed:
@@ -1378,7 +1420,7 @@ def _lattice(shapes: list[Shape], occ: np.ndarray, need: int, progress=None, twi
         valid = ~_hits(occ_f, occ.shape, s.kernel)
         if valid.any():
             for v1, v2, area in _bases(_forbidden(s)):
-                found = _lattice_spots(valid, v1, v2)
+                found = _lattice_spots(valid, v1, v2, tick)
                 key = (min(len(found), need), -area)
                 ranked.append((key, n))
                 if key > best:
@@ -1393,7 +1435,7 @@ def _lattice(shapes: list[Shape], occ: np.ndarray, need: int, progress=None, twi
             if not valid.any():
                 continue
             for v1, v2, area in _bases(_forbidden(m)):
-                found = _lattice_spots(valid, v1, v2)
+                found = _lattice_spots(valid, v1, v2, tick)
                 key = (min(2 * len(found), need), -area / 2)
                 if key > best:
                     best, spots = key, [t for y, x in found for t in ((s, x + ax, y + ay), (twin, x + bx, y + by))]
@@ -1420,7 +1462,7 @@ def _fine_lattice(s: Shape, occ_f, occ_shape, need: int, tick=None):
     if k < 2:
         return (0, 0), []
     _, res, spacing = s.fine
-    f, cy, cx = _fine(s, k)
+    f, cy, cx = _fine(s, k, tick)
     gap_f = _gap_offsets(spacing / res * k)
     bases = _bases(_forbidden(Shape(s.angle, f, _dilate_se(f, gap_f), gap_f.shape[0] // 2, 0.0, 0.0)), LATTICE_DIRS)
     if not bases:
@@ -1445,7 +1487,7 @@ def _fine_lattice(s: Shape, occ_f, occ_shape, need: int, tick=None):
     for v1, v2, area in bases:
         if tick:
             tick()
-        found = _lattice_spots(valid, v1, v2)
+        found = _lattice_spots(valid, v1, v2, tick)
         key = (min(len(found), need), -area / (k * k))
         if key > best:
             best, spots = key, found
@@ -1599,7 +1641,7 @@ def _clear(forb: np.ndarray, v1, v2) -> bool:
     return not forb[vy[m] + cy, vx[m] + cx].any()
 
 
-def _lattice_spots(valid: np.ndarray, v1, v2) -> list[tuple[int, int]]:
+def _lattice_spots(valid: np.ndarray, v1, v2, tick=None) -> list[tuple[int, int]]:
     """Positions [(y, x)] of the lattice v1, v2 that land on valid cells, best shift, origin first."""
     ph, pw = abs(v1[0]) + abs(v2[0]), abs(v1[1]) + abs(v2[1])  # holds one whole lattice cell
     inv = np.linalg.inv(np.array([[v1[0], v2[0]], [v1[1], v2[1]]], float))
@@ -1610,14 +1652,14 @@ def _lattice_spots(valid: np.ndarray, v1, v2) -> list[tuple[int, int]]:
     count = np.zeros((ph, pw), np.int32)
     offsets = []
     for i in range(lo[0], hi[0] + 1):
-        for j in range(lo[1], hi[1] + 1):
+        for j in _checked(range(lo[1], hi[1] + 1), tick):
             oy, ox = i * v1[0] + j * v2[0], i * v1[1] + j * v2[1]
             cut = _clip(valid.shape, count.shape, oy, ox)
             if cut:
                 count[cut[1]] += valid[cut[0]]
                 offsets.append((oy, ox))
     py, px = divmod(int(np.argmax(count)), pw)
-    found = [(oy + py, ox + px) for oy, ox in offsets
+    found = [(oy + py, ox + px) for oy, ox in _checked(offsets, tick)
              if 0 <= oy + py < vh and 0 <= ox + px < vw and valid[oy + py, ox + px]]
     return sorted(found, key=lambda t: (t[0] + t[1], t[0]))
 
@@ -1693,11 +1735,13 @@ def plan_3mf(src: Path, p: Params = Params(), bed=None, progress=None):
 
 
 def _plan(pkg: Package, p: Params, bed, progress):
+    progress = _checkpoints(progress)
+    tick = _tick(progress)
     if progress:
         progress(0, 1, Phase("Reading project", "read", counted=False))
     poly, excludes = pkg.bed()
     poly = poly or check_bed(bed or DEFAULT_BED)
-    items = everything = pkg.items()
+    items = everything = pkg.items(tick)
 
     plates = pkg.settings["plates"]
     if plates:
@@ -1710,13 +1754,13 @@ def _plan(pkg: Package, p: Params, bed, progress):
         items = [it for it in items if _plate_of(it, poly, len(plates)) == p.plate]
     elif p.plate != 1:  # no plate list: Orca puts every item on plate 1
         raise PlanError(f"plate {p.plate} does not exist (project has 1)", "plate_gone", plate=p.plate, plates=1)
-    movable = [it for it in items if it.printable and it.parts and len(_silhouette(it.parts))]
+    movable = [it for it in _checked(items, tick) if it.printable and it.parts and len(_silhouette(it.parts))]
     if not movable:
         raise PlanError(f"plate {p.plate} has no printable objects", "plate_empty", plate=p.plate)
 
     clearance = pkg.clearance(p.plate)
     if clearance > 0:  # by object: Orca measures the clearance between convex hulls, not outlines
-        movable = [replace(it, parts=_hull_parts(it.parts)) for it in movable]
+        movable = [replace(it, parts=_hull_parts(it.parts, tick)) for it in movable]
     from_clearance = clearance > p.spacing
     if from_clearance:
         p = replace(p, spacing=clearance)
@@ -1739,13 +1783,13 @@ def _plan(pkg: Package, p: Params, bed, progress):
 
     # Ownership selects what moves; every stationary footprint on the bed blocks it, clipped neighbours included.
     obstacles, taken = [], []
-    for it in everything:
+    for it in _checked(everything, tick):
         if it.index in moving or not it.parts:
             continue
         lo, hi = _xy_box(it)
         taken.append((lo, hi))
         if (lo <= origin + [max(xs), max(ys)]).all() and (hi >= origin + [min(xs), min(ys)]).all():
-            obstacles.append(_silhouette(_hull_parts(it.parts) if clearance else it.parts) - origin)
+            obstacles.append(_silhouette(_hull_parts(it.parts, tick) if clearance else it.parts) - origin)
     tower = pkg.prime_tower(p.plate, items)
     if tower is not None:
         obstacles.append(tower)
@@ -1753,8 +1797,8 @@ def _plan(pkg: Package, p: Params, bed, progress):
     def run(q: Params):
         if min(max(xs) - min(xs), max(ys) - min(ys)) < 2 * q.res:
             raise PlanError(f"bed is smaller than the {q.res:g} mm grid", "bed_small", res=q.res)
-        grid_origin, blocked = _bed_grid(poly, excludes, q.res, obstacles, q.margin)
-        placed, failed, copies = nest(movable, blocked, q, progress)
+        grid_origin, blocked = _bed_grid(poly, excludes, q.res, obstacles, q.margin, tick)
+        placed, failed, copies = nest(movable, blocked, q, progress, math.hypot(max(xs) - min(xs), max(ys) - min(ys)))
         to_world = lambda s, x, y, center: _delta(
             s.angle, center, origin + grid_origin + np.array([x + s.cx, y + s.cy]) * q.res)
         moves = {idx: to_world(*v) for idx, v in placed.items()}
@@ -1774,14 +1818,17 @@ def _plan(pkg: Package, p: Params, bed, progress):
     # leftovers park in a row above the plate grid, clear of parts parked earlier or from other plates in the column
     gap, top = max(p.spacing, 5), max(ys) + 10
     for it in failed:
+        if tick:
+            tick()
         lo, hi = _xy_box(it)
         size, x = hi - lo, origin[0] + min(xs)
-        while True:  # slide right past whatever is in the way; x only grows, so this ends
-            hit = [b for b in taken if b[0][0] < x + size[0] + gap and x < b[1][0] + gap
-                   and b[0][1] < top + size[1] + gap and top < b[1][1] + gap]
-            if not hit:
+        # Slide right past overlapping intervals until the first gap wide enough.
+        intervals = sorted((a[0], b[0]) for a, b in _checked(taken, tick)
+                           if a[1] < top + size[1] + gap and top < b[1] + gap)
+        for left, right in _checked(intervals, tick):
+            if left >= x + size[0] + gap:
                 break
-            x = max(b[1][0] for b in hit) + gap
+            x = max(x, right + gap)
         new[it.index] = _delta(0, lo, np.array([x, top])) @ it.transform
         taken.append((np.array([x, top]), np.array([x, top]) + size))
     by_object: dict[str, int] = {}

@@ -1116,6 +1116,7 @@ def test_parts_that_do_not_fit_are_parked_clear_of_parts_already_parked():
         assert np.allclose(boxes[3][0], (0, 70)), "the part parked earlier must not move"
         parked = [b for b in boxes if b[0][1] >= 60]
         assert len(parked) == 3, parked
+        assert sorted(lo[0] for lo, _ in parked) == [0, 35, 80]
         for i in range(3):
             for j in range(i + 1, 3):
                 (alo, ahi), (blo, bhi) = parked[i], parked[j]
@@ -1215,6 +1216,69 @@ def raw_project(path: Path, main: str, extra=None):
         z.writestr("3D/3dmodel.model", main)
         for name, body in (extra or {}).items():
             z.writestr(name, body)
+
+
+def test_invalid_geometry_never_writes_a_copy():
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        verts, faces = box(0, 0, 5, 5)
+
+        def refused(mesh, cause, item="", component=""):
+            parent = f'<object id="2"><components><component objectid="1" {component}/></components></object>'
+            raw_project(src, f'<model {CORE_NS}><resources>{mesh_xml(1, mesh)}{parent}</resources>'
+                             f'<build><item objectid="2" {item}/></build></model>')
+            expect_error(lambda: sa.arrange_3mf(src, dst), "object 2" if item else "object 1", cause)
+            assert not dst.exists()
+
+        for tail in ("10", "0 0 0 0", "nan 0 0", "0 inf 0", "0 -inf 0", "x 0 0", ""):
+            attr = f'transform="1 0 0 0 1 0 0 0 1 {tail}"' if tail else 'transform=""'
+            refused((verts, faces), "transform", item=attr)
+            refused((verts, faces), "transform", component=attr)
+        for index in (-1, len(verts)):
+            refused((verts, [(index, 2, 1)]), "triangle index")
+        for value in (math.nan, math.inf, -math.inf):
+            refused(([(value, 0, 0)] + verts[1:], faces), "non-finite vertex")
+        refused((verts, faces), "transformed vertex", component='transform="1e308 0 0 0 1 0 0 0 1 0 0 0"')
+
+
+def test_impossible_parts_skip_raster_and_park_in_order():
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        bed = [(0, 0), (100, 0), (100, 100), (0, 100)]
+        meshes = [box(0, 0, 500, 500), box(0, 0, 5, 600), box(0, 0, 115, 4)]
+        for mixed in (False, True):
+            order = [1, 0] + ([2] if mixed else [])
+            simple_project(src, meshes, [(i, tf(0, 0, 0)) for i in order], {})
+            with patch.object(sa, "_base_raster", wraps=sa._base_raster) as raster:
+                report = sa.arrange_3mf(src, dst, sa.Params(step=45, fill=not mixed), bed)
+                assert raster.call_count == int(mixed)
+            assert report["unplaced"] == ["object 2", "object 1"] and report["placed"] == int(mixed)
+            pkg = sa.Package(dst)
+            first, second, *_ = pkg.items()
+            assert np.allclose(sa._xy_box(first)[0], (0, 110))
+            assert np.allclose(sa._xy_box(second)[0], (10, 110))
+            pkg.close()
+            dst.unlink()
+
+
+def test_cancel_during_read_raster_and_parking():
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d, "in.3mf"), Path(d, "out.3mf")
+        for size, code, count in [(5, "read", 4), (5, "footprint", 2), (500, "footprint", 3)]:
+            simple_project(src, [box(0, 0, size, size)], [(0, tf(0, 0, 0))] * 2, {})
+            calls = []
+
+            def stop(i, n, phase):
+                calls.append(phase.code)
+                if calls.count(code) == count:
+                    raise sa.Cancelled()
+
+            with patch.object(sa, "CHECK_EVERY", 0), patch.object(sa.Image, "new", wraps=sa.Image.new) as new:
+                expect_error(lambda: sa.arrange_3mf(src, dst, progress=stop), exc=sa.Cancelled)
+                assert all(call.args[0] != "L" for call in new.call_args_list)
+            assert not dst.exists()
 
 
 def test_malformed_and_incomplete_projects_are_refused_with_their_cause():
@@ -1698,6 +1762,9 @@ if __name__ == "__main__":
     test_missing_plate_is_an_error()
     test_text_and_svg_parts_with_an_undeclared_prefix_are_read()
     test_fill_stopped_by_the_copy_limit_sits_in_the_middle()
+    test_invalid_geometry_never_writes_a_copy()
+    test_impossible_parts_skip_raster_and_park_in_order()
+    test_cancel_during_read_raster_and_parking()
     test_malformed_and_incomplete_projects_are_refused_with_their_cause()
     test_items_without_transform_modifiers_and_empty_meshes_are_read()
     test_print_by_object_clearance_reads_lists_and_empty_values()
