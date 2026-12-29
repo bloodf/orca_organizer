@@ -31,6 +31,7 @@ export function es(num: Num, plural: Plural): Strings {
     copiesLabel: 'Máximo de copias al llenar',
     copiesHelp: 'Llenar se detiene al llegar a este número de copias, o antes si la cama se llena. Déjalo vacío para llenar la cama (hasta 300).',
     copiesEmpty: 'Hasta llenar',
+    marginErr: 'Introduce de 0 a 50 mm con un decimal como máximo.',
     marginLabel: 'Margen del borde de la cama',
     marginHelp: 'Espacio extra que se deja libre a lo largo de cada borde de la cama, además de la separación, para que quepan una falda o un borde de adherencia. 0 mm mantiene la disposición habitual (hasta 50 mm).',
     optKeep: 'No girar',

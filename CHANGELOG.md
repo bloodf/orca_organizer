@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.2
+
+- Organizer rejects malformed 3MF transforms, invalid triangle indices and non-finite coordinates before writing a copy.
+- Parts longer or wider than the bed diagonal skip rasterization and park above the plates. Repeated parts and parked objects take fewer searches.
+- Cancellation reaches more stages of reading and arranging. The panel repeats a pending cancellation for the same job and checks its status without publishing it.
+- Bed edge margin accepts a decimal point or comma and reports invalid values at the field. Keyboard focus returns to the relevant notice when Arrange is unavailable.
+- The plugin file includes the complete Foundation and Organizer licences and reuses the panel icon for the tab.
+
 ## 0.22.1
 
 2026-12-29

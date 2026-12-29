@@ -146,7 +146,7 @@ export interface Prefs {
 
 export type OutMessage =
   | { action: 'hello' }
-  | { action: 'poll'; request?: string }
+  | { action: 'poll'; request?: string; cancel?: string }
   | { action: 'recheck' }
   | { action: 'remove_copies'; token: string }
   | { action: 'arrange' | 'fill'; selection: string; plate: number; request: string; spacing: number; rotation: Rotation; copies?: number; margin?: number }

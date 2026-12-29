@@ -9,7 +9,7 @@ const IDLE_POLL_MS = 3000;
 const SILENCE_MS = 10_000;
 
 /** Element ids the panel moves focus to. Components render these ids. */
-export type FocusId = 'spacing' | 'go' | 'fill' | 'cancel' | 'open';
+export type FocusId = 'margin' | 'spacing' | 'go' | 'fill' | 'cancel' | 'open';
 
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
@@ -53,6 +53,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     rotation: 'auto' as Rotation,
     copies: null as number | null, // Fill's copy limit; empty: as many as fit
     margin: 0 as number | null, // mm kept free along the bed edge, on top of the spacing; empty: none
+    marginInvalid: false,
     spacingInvalid: false,
     pasteError: false,
     validation: false, // a local input error: shown over whatever the plugin says, until the input changes
@@ -205,7 +206,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     if (typeof p.spacing === 'number' && Number.isFinite(p.spacing) && p.spacing >= 0) state.spacing = p.spacing;
     if (p.rotation === 'auto' || p.rotation === 'right' || p.rotation === 'keep') state.rotation = p.rotation;
     if (Number.isInteger(p.copies) && p.copies! >= 1 && p.copies! <= MAX_COPIES) state.copies = p.copies!;
-    if (typeof p.margin === 'number' && Number.isFinite(p.margin) && p.margin >= 0 && p.margin <= MAX_MARGIN) state.margin = p.margin;
+    if (typeof p.margin === 'number' && Number.isInteger(p.margin * 10) && p.margin >= 0 && p.margin <= MAX_MARGIN) state.margin = p.margin;
   }
 
   function onMessage(m: HostMessage) {
@@ -316,6 +317,10 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
       requestFocus('spacing');
       return;
     }
+    if (state.marginInvalid) {
+      requestFocus('margin');
+      return;
+    }
     state.validation = false;
     state.status = { kind: 'starting' };
     state.launchMissing = false;
@@ -330,7 +335,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     setBusy(true);
     const copies = action === 'fill' && state.copies != null ? { copies: state.copies } : {};
     // Sent only when set: a plugin older than the margin reads the same request as before.
-    const margin = state.margin ? { margin: Math.min(Math.max(state.margin, 0), MAX_MARGIN) } : {};
+    const margin = state.margin ? { margin: state.margin } : {};
     bridge.postMessage({ action, request, selection: state.selection, plate: state.ctx.plate, spacing: v, rotation: state.rotation, ...copies, ...margin });
   }
 
@@ -362,7 +367,9 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
 
   function setMargin(value: number | null) {
     prefsApplied = true;
-    state.margin = value;
+    if (state.marginInvalid && value == null) return; // blur after a rejected paste
+    state.marginInvalid = value != null && (!Number.isInteger(value * 10) || value < 0 || value > MAX_MARGIN);
+    state.margin = state.marginInvalid ? null : value;
   }
 
   function cancel() {
@@ -430,7 +437,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
     const connected = !!bridge;
     state.retrying = true;
     retryAt = now();
-    if (pending && bridge) return poll(); // hello would finalize a ready job before its queued Cancel
+    if ((pending || state.cancelling) && bridge) return poll(); // hello would finalize a ready job before its queued Cancel
     connect();
     if (!bridge) state.retrying = false;
     else if (connected) poll();
@@ -439,7 +446,11 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
   function poll() {
     if (document.hidden) return;
     if (!bridge) connect();
-    else bridge.postMessage(pending ? { action: 'poll', request: pending.request } : { action: 'poll' });
+    else if (!pending && state.cancelling && job) {
+      const id = job;
+      bridge.postMessage({ action: 'cancel', job: id });
+      bridge.postMessage({ action: 'poll', cancel: id });
+    } else bridge.postMessage(pending ? { action: 'poll', request: pending.request } : { action: 'poll' });
   }
 
   function tick() {
@@ -451,7 +462,7 @@ export function createOrganizer(bridge: Bridge | null, options: OrganizerOptions
       state.status = null;
       setBusy(false);
     }
-    if (!document.hidden && now() - last > SILENCE_MS && now() - retryAt > SILENCE_MS) {
+    if (!document.hidden && now() - last >= SILENCE_MS && now() - retryAt > SILENCE_MS) {
       if (!state.offline) state.offlineAt = now();
       state.offline = true;
       state.retrying = false;

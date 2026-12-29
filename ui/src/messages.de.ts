@@ -31,6 +31,7 @@ export function de(num: Num, plural: Plural): Strings {
     copiesLabel: 'Maximale Anzahl Kopien beim Füllen',
     copiesHelp: 'Füllen endet nach dieser Anzahl von Kopien oder früher, wenn die Platte voll ist. Leer lassen, um die Platte zu füllen (höchstens 300).',
     copiesEmpty: 'Bis voll',
+    marginErr: 'Geben Sie 0 bis 50 mm mit höchstens einer Nachkommastelle ein.',
     marginLabel: 'Abstand zum Druckbettrand',
     marginHelp: 'Zusätzlicher Freiraum entlang jedes Druckbettrands, über den Abstand hinaus, damit Umrandung oder Rand (Brim) passen. 0 mm behält die übliche Anordnung bei (bis 50 mm).',
     optKeep: 'Nicht drehen',

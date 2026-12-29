@@ -14,7 +14,7 @@ import plateArt from './assets/organizer-plate.webp';
 
 const props = defineProps<{ organizer: Organizer }>();
 provide(organizerKey, props.organizer);
-const { s, lang, state, start, stop } = props.organizer;
+const { s, lang, state, blockedBy, start, stop } = props.organizer;
 
 // The dock shows one thing at a time: the form, the running job or the result. A tab shows the form beside them.
 const view = computed(() => (state.busy ? 'running' : state.resultVisible && !state.formOpen ? 'result' : 'form'));
@@ -33,7 +33,16 @@ watch(
   async (request) => {
     if (!request) return;
     await nextTick();
-    document.getElementById(request.id)?.focus();
+    if (request.seq !== state.focus?.seq) return;
+    if (request.id === 'go' && document.activeElement !== document.body && document.activeElement?.id !== 'cancel') return;
+    const target = document.getElementById(request.id);
+    if (request.id === 'margin') target?.closest('details')?.setAttribute('open', '');
+    for (const el of [target, document.getElementById('retry'), document.getElementById(blockedBy.value),
+      document.getElementById('spacing'), document.getElementById('go')]) {
+      if (!el || el.matches(':disabled') || el.closest('[hidden], [inert]')) continue;
+      el.focus();
+      if (document.activeElement === el) break;
+    }
   },
 );
 

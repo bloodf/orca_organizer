@@ -18,15 +18,16 @@ const locale = computed(() => localeOf(lang.value));
 // A point is always a decimal in a spacing, so a typed '.' becomes the locale's sign and a pasted "2.5" is read as 2.5.
 // A lone separator is a decimal in every language: "1,5" pasted in English is 1.5, not 15.
 const decimal = computed(() => new Intl.NumberFormat(locale.value).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.');
-function onSpacingKey(event: KeyboardEvent) {
-  if (event.key !== '.' || decimal.value === '.') return;
+function onDecimalKey(event: KeyboardEvent) {
+  if (!['.', ','].includes(event.key) || event.key === decimal.value) return;
   event.preventDefault();
   event.stopPropagation();
   event.target?.dispatchEvent(new KeyboardEvent('keypress', { key: decimal.value, bubbles: true, cancelable: true }));
 }
 // Accept the whole value. A single comma or point is always decimal. With grouping,
 // both delimiters must match the locale, and each group after the first has three digits.
-function parseSpacing(text: string): number {
+function parseDecimal(text: string, margin: boolean): number {
+  if (margin && !/^(?:\d+|\d*[.,]\d)$/.test(text)) return NaN;
   if (/^(?:\d+|\d*[.,]\d{1,3})$/.test(text)) return Number(text.replace(',', '.'));
   const parts = new Intl.NumberFormat(locale.value).formatToParts(12345.6);
   const group = parts.find((part) => part.type === 'group')?.value;
@@ -37,17 +38,33 @@ function parseSpacing(text: string): number {
   if (groups.length < 2 || !/^\d{1,3}$/.test(groups[0]) || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return NaN;
   return Number(groups.join('') + (fraction ? '.' + fraction : ''));
 }
-function onSpacingPaste(event: ClipboardEvent) {
+function onDecimalPaste(event: ClipboardEvent) {
   event.preventDefault();
   event.stopPropagation();
   const text = (event.clipboardData?.getData('text') ?? '').trim().replace(/\s*mm$/i, '');
-  const value = parseSpacing(text);
+  const margin = event.target instanceof HTMLInputElement && event.target.id === 'margin';
+  const value = parseDecimal(text, margin);
   // InputNumber reads the DOM input on blur, which may happen before Vue updates the model.
   if (event.target instanceof HTMLInputElement) {
-    event.target.value = Number.isFinite(value) ? value.toLocaleString(locale.value) + ' mm' : '';
+    event.target.value = Number.isFinite(value) && (!margin || value <= MAX_MARGIN) ? value.toLocaleString(locale.value) + ' mm' : '';
   }
-  if (Number.isFinite(value)) setSpacing(value);
+  if (margin) setMargin(value);
+  else if (Number.isFinite(value)) setSpacing(value);
   else rejectPaste();
+}
+
+// Reject out-of-range edits before InputNumber clamps them on blur or Enter.
+function checkMargin(event: Event) {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.value) return;
+  const raw = input.value.replace(/\s*mm$/, '');
+  const value = parseDecimal(raw, true);
+  if (!Number.isFinite(value) || value > MAX_MARGIN) {
+    input.value = '';
+    setMargin(NaN);
+  } else {
+    input.value = raw.replace(/[.,]/, decimal.value) + ' mm';
+  }
 }
 
 const rotations = computed<{ value: Rotation; label: string }[]>(() => [
@@ -76,7 +93,7 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
 
 <template>
   <form class="form" novalidate @submit.prevent>
-    <div class="oui-field" @keypress.capture="onSpacingKey" @paste.capture="onSpacingPaste">
+    <div class="oui-field" @keypress.capture="onDecimalKey" @paste.capture="onDecimalPaste">
       <label id="spacing-label" for="spacing">{{ s.spacingLabel }}</label>
       <InputNumber
         input-id="spacing"
@@ -139,7 +156,8 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
           />
         </div>
         <!-- Spacing is between parts (and from the edge); the margin is extra room along the bed edge for a skirt or brim. -->
-        <div class="oui-field">
+        <div class="oui-field" @keypress.capture="onDecimalKey" @paste.capture="onDecimalPaste"
+          @blur.capture="checkMargin" @keydown.enter.capture="checkMargin">
           <div class="labelled">
             <label for="margin">{{ s.marginLabel }}</label>
             <OuiHint :label="s.marginLabel"><span id="margin-help">{{ s.marginHelp }}</span></OuiHint>
@@ -155,11 +173,13 @@ const missingReqs = computed(() => state.requirements.filter((r) => r.status ===
             :locale="locale"
             suffix=" mm"
             :disabled="state.busy"
-            :pt="{ pcInputText: { root: { 'aria-describedby': 'margin-help' } } }"
+            :invalid="state.marginInvalid"
+            :pt="{ pcInputText: { root: { 'aria-describedby': state.marginInvalid ? 'margin-error margin-help' : 'margin-help' } } }"
             show-buttons
             fluid
             @update:model-value="setMargin"
           />
+          <Message v-if="state.marginInvalid" id="margin-error" severity="error" :closable="false">{{ s.marginErr }}</Message>
         </div>
       </div>
     </OuiDisclosure>

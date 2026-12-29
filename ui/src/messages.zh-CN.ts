@@ -30,6 +30,7 @@ export function zhCN(num: Num): Strings {
     copiesLabel: '铺满时最多添加的副本数',
     copiesHelp: '达到此副本数后停止铺满；盘已满时会提前停止。留空则铺满整个盘（最多 300 个）。',
     copiesEmpty: '直到铺满',
+    marginErr: '请输入 0 到 50 毫米之间的数值，最多保留一位小数。',
     marginLabel: '热床边缘留白',
     marginHelp: '在间距之外，沿热床各边额外保留的空白，用于放置裙边或 Brim。0 mm 保持原有摆放（最多 50 mm）。',
     optKeep: '不旋转',

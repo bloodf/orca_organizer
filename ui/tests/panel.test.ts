@@ -210,8 +210,8 @@ describe('spacing validation', () => {
   });
 
   // Key by key, as a keyboard does: InputNumber reads keypress, not input.
-  async function keys(text: string) {
-    const input = panel.q<HTMLInputElement>('#spacing')!;
+  async function keys(text: string, field = '#spacing') {
+    const input = panel.q<HTMLInputElement>(field)!;
     input.focus();
     input.value = '';
     for (const key of text) {
@@ -223,8 +223,8 @@ describe('spacing validation', () => {
     input.dispatchEvent(new Event('blur')); // InputNumber commits the value on blur
     await panel.flush();
   }
-  async function paste(text: string, blur = false) {
-    const input = panel.q<HTMLInputElement>('#spacing')!;
+  async function paste(text: string, blur = false, field = '#spacing') {
+    const input = panel.q<HTMLInputElement>(field)!;
     input.focus();
     input.select();
     const event = new Event('paste', { bubbles: true, cancelable: true });
@@ -233,6 +233,33 @@ describe('spacing validation', () => {
     if (blur) input.blur();
     await panel.flush();
   }
+
+  it.each(['en', 'pt-BR', 'de'])('validates typed and pasted margins through blur and both payloads in %s', async (language) => {
+    panel = await mountPanel({ language });
+    await panel.deliver(sync({ ctx: CTX }));
+    panel.q<HTMLElement>('#adv > summary')!.click();
+    await panel.flush();
+    panel.take();
+    await keys('2.5', '#margin');
+    panel.q('#go')!.click();
+    expect(takeLaunch()).toMatchObject({ action: 'arrange', margin: 2.5 });
+    await panel.deliver({ start: true, job: 'a', busy: true, text: 'r' });
+    await panel.deliver(sync({ job: 'a', busy: false, text: 'x' }));
+    await keys('51', '#margin');
+    expect(panel.q('#margin-error')).not.toBeNull();
+    for (const text of ['-1', '2.55', '1,2.3', '51', '1e1', '2 in']) {
+      await paste(text, true, '#margin');
+      panel.q('#fill')!.click();
+      await panel.flush();
+      expect(panel.takeRequests()).toEqual([]);
+      expect(panel.q('#margin')!.getAttribute('aria-describedby')).toContain('margin-error');
+      expect(document.activeElement).toBe(panel.q('#margin'));
+    }
+    await paste('2.5 mm', true, '#margin');
+    expect(panel.q('#margin-error')).toBeNull();
+    panel.q('#fill')!.click();
+    expect(takeLaunch()).toMatchObject({ action: 'fill', margin: 2.5 });
+  });
 
   it.each(['en', 'pt-BR', 'de'])('accepts a corrected %s paste followed by blur in the same event loop turn', async (language) => {
     panel = await mountPanel({ language });
@@ -511,6 +538,29 @@ describe('result', () => {
     expect(panel.q('#status .checks')).toBeNull(); // the live region announces the outcome, not the fine print
     // the banners inside the live region do not announce a second time
     for (const banner of document.querySelectorAll('#status .oui-banner')) expect(banner.getAttribute('role')).toBe('none');
+  });
+
+  it.each([
+    ['empty', { ctx: { ...CTX, objects: 0 } }],
+    ['context-problem', { ctx: { ...CTX, problem: 'unavailable' } }],
+    ['req-hint', { ctx: CTX, requirements: [{ id: 'p', name: 'Pillow', status: 'missing' }] }],
+  ] as const)('moves focus to %s when Cancel disappears and Arrange is disabled', async (id, changes) => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, job: 'a', busy: true }));
+    panel.q('#cancel')!.focus();
+    await panel.deliver(sync({ job: 'a', ...changes }));
+    expect(panel.q('#' + id)?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(panel.q('#' + id));
+  });
+
+  it('returns focus to Arrange after an error and keeps its single alert', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, job: 'a', busy: true }));
+    panel.q('#cancel')!.focus();
+    await panel.deliver(sync({ job: 'a', error: true, text: 'Invalid geometry' }));
+    expect(document.activeElement).toBe(panel.q('#go'));
+    expect(panel.q('#status-error')?.getAttribute('role')).toBe('alert');
+    expect(panel.text('#status')).not.toContain('Invalid geometry');
   });
 
   it('moves focus to Cancel when a run started elsewhere hides the control that had it', async () => {
@@ -901,6 +951,25 @@ describe('errors (O03, B-27)', () => {
 });
 
 describe('cancel', () => {
+  it('retries a dropped Cancel with a non-publishing poll only for the acknowledged job', async () => {
+    panel = await mountPanel();
+    await panel.deliver(sync({ ctx: CTX, job: 'a', busy: true, request: 'req' }));
+    panel.take();
+    panel.organizer.cancel();
+    expect(panel.take()).toEqual([{ action: 'cancel', job: 'a' }]);
+    await panel.deliver({ job: 'a', busy: true, relay: 'finish' });
+    panel.organizer.poll();
+    expect(panel.take()).toEqual([{ action: 'cancel', job: 'a' }, { action: 'poll', cancel: 'a' }]);
+    await panel.deliver(sync({ job: 'b', busy: true }));
+    panel.organizer.poll();
+    expect(panel.take()).toEqual([{ action: 'poll' }]);
+    panel.organizer.cancel();
+    panel.take();
+    await panel.deliver(sync({ job: 'b', busy: false }));
+    panel.organizer.poll();
+    expect(panel.take()).toEqual([{ action: 'poll' }]);
+  });
+
   it('sends the job id, shows the pending state and stays pending through polls until the job ends', async () => {
     panel = await mountPanel();
     await panel.deliver(sync({ ctx: CTX }));
@@ -1056,7 +1125,10 @@ describe('polling, offline and retry (B-27)', () => {
     panel.organizer.run('arrange');
     const { request } = takeLaunch();
     panel.organizer.cancel();
+    await panel.flush();
+    panel.q('#cancel')!.focus();
     await vi.advanceTimersByTimeAsync(14_000);
+    expect(document.activeElement).toBe(panel.q('#retry'));
     panel.take();
     panel.q('#retry')!.click();
     expect(panel.take()).toEqual([{ action: 'poll', request }]);

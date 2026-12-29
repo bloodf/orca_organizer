@@ -41,6 +41,7 @@ export function pl(num: Num, _plural: Plural): Strings {
     copiesLabel: 'Maksymalna liczba kopii przy wypełnianiu',
     copiesHelp: 'Wypełnianie kończy się po tylu kopiach albo wcześniej, gdy płyta jest pełna. Zostaw puste, aby wypełnić płytę (do 300).',
     copiesEmpty: 'Do pełna',
+    marginErr: 'Wpisz od 0 do 50 mm z najwyżej jednym miejscem po przecinku.',
     marginLabel: 'Margines od krawędzi stołu',
     marginHelp: 'Dodatkowe wolne miejsce wzdłuż każdej krawędzi stołu, oprócz odstępu, aby zmieścił się skirt lub brim. 0 mm zachowuje zwykły układ (do 50 mm).',
     optKeep: 'Nie obracaj',

@@ -1038,6 +1038,13 @@ def test_poll_can_acknowledge_a_lost_start_without_publishing_before_cancel():
             sync = log["posts"][-1]
             assert sync["busy"] and sync["request"] == request and sync["job"] == job.id
             assert sync["seq"] > start["seq"] and not opened and not outputs(tmp)
+            # Drop the first Cancel after acknowledgement. A stale poll from the other
+            # surface cannot cancel this job or authorize publication.
+            other = page if surface is sa._panel else sa._panel
+            other.on_message({"action": "poll", "cancel": "old"})
+            assert job.state == "ready" and not opened and not outputs(tmp)
+            surface.on_message({"action": "poll", "cancel": job.id})
+            assert job.state == "cancelled" and not opened and not outputs(tmp)
             surface.on_message({"action": "cancel", "job": job.id})
             surface.on_message(click)  # duplicate delivery must not start another copy
             assert job.state == "cancelled" and sa._session.job is job and not opened

@@ -26,12 +26,12 @@ const { s, state, staleText, ctxProblem, ctxDetail, blockedText, empty, retry, p
     </template>
   </OuiBanner>
   <!-- No project to arrange: it interrupts (alert). What the host answered is behind Technical details. -->
-  <OuiBanner :show="!!ctxProblem" id="context-problem" class="context-problem" tone="warn" role="alert" :title="ctxProblem" dismissible :dismiss-key="`ctx-problem:${ctxDetail}`" :close-label="s.close"
+  <OuiBanner :show="!!ctxProblem" id="context-problem" tabindex="-1" class="context-problem" tone="warn" role="alert" :title="ctxProblem" dismissible :dismiss-key="`ctx-problem:${ctxDetail}`" :close-label="s.close"
     :details="ctxDetail" :details-label="s.detailsLabel" :copy-label="s.detailsCopy" :copied-label="s.detailsCopied" />
   <!-- Nothing to arrange: it stays while that is so, as the reason the two buttons are off. -->
-  <OuiBanner :show="empty" id="empty" tone="info" :title="s.emptyProject" />
+  <OuiBanner :show="empty" id="empty" tabindex="-1" tone="info" :title="s.emptyProject" />
   <!-- Why Arrange and Fill are off (a missing requirement): said once, here; the two buttons point at it. -->
-  <OuiBanner :show="!!blockedText" id="req-hint" tone="warn" :title="blockedText" dismissible :dismiss-key="`req:${blockedText}`" :close-label="s.close" />
+  <OuiBanner :show="!!blockedText" id="req-hint" tabindex="-1" tone="warn" :title="blockedText" dismissible :dismiss-key="`req:${blockedText}`" :close-label="s.close" />
   <OuiBanner :show="!!(state.stale || state.staleRef)" id="stale" tone="warn" :title="staleText" dismissible :dismiss-key="`stale:${staleText}`" :close-label="s.close" />
 </template>
 
