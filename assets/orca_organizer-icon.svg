@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+<title id="title">Orca Organizer</title>
+<defs>
+  <linearGradient id="enamel" x1=".22" x2=".78" y2="1">
+    <stop stop-color="#21b6f5"/><stop offset=".5" stop-color="#007ccc"/><stop offset="1" stop-color="#004579"/>
+  </linearGradient>
+  <linearGradient id="rim" x2="0" y2="1">
+    <stop stop-color="#fff" stop-opacity=".43"/><stop offset=".4" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#002a4b" stop-opacity=".36"/>
+  </linearGradient>
+  <linearGradient id="ice" x2=".25" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#bce4ff"/></linearGradient>
+  <linearGradient id="signal" x2=".2" y2="1"><stop stop-color="#ffe288"/><stop offset="1" stop-color="#ffa73f"/></linearGradient>
+  <linearGradient id="well" x2="0" y2="1"><stop stop-color="#002a4b"/><stop offset="1" stop-color="#004579"/></linearGradient>
+  <filter id="lift" x="-40%" y="-40%" width="180%" height="200%" color-interpolation-filters="sRGB">
+    <feDropShadow dx="0" dy="4" stdDeviation="3.3" flood-color="#002a4b" flood-opacity=".38"/>
+    <feDropShadow dx="0" dy="1.2" stdDeviation=".35" flood-color="#002a4b" flood-opacity=".28"/>
+  </filter>
+</defs>
+<rect width="128" height="128" rx="30" fill="url(#enamel)"/>
+<rect x="1" y="1" width="126" height="126" rx="29" fill="none" stroke="url(#rim)" stroke-width="1.5"/>
+<g filter="url(#lift)" fill="#fff" stroke-linecap="round" stroke-linejoin="round">
+<path d="M23 32Q23 23 32 23H65Q73 23 73 31V38Q73 46 65 46H46V65Q46 73 38 73H31Q23 73 23 65Z"/>
+<path d="M105 96Q105 105 96 105H63Q55 105 55 97V90Q55 82 63 82H82V63Q82 55 90 55H97Q105 55 105 63Z" fill="url(#ice)"/>
+<rect x="23" y="82" width="23" height="23" rx="6" fill="url(#ice)"/>
+<rect x="82" y="23" width="23" height="23" rx="6"/>
+<rect x="54" y="54" width="20" height="20" rx="5" fill="url(#signal)"/>
+</g>
+</svg>

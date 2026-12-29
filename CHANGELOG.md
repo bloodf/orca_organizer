@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1 (2026-12-29)
+
+- Updated the plugin icon in the listing and tab.
+
 ## 0.22.0 (2026-12-18)
 
 - Arrange and Fill no longer fail with "Temporary file changed" when an antivirus scanner, a sync client (OneDrive, Dropbox, iCloud) or Windows updates the arranged copy's times or attributes after it is written. Organizer now checks that the copy is still the same regular file, not a link and with no extra hard link, with exactly the bytes it wrote (SHA-256), instead of comparing timestamps. Any change to the content, a link or a swapped file still stops the run. On Windows, a file a scanner holds for a moment is retried briefly.

@@ -9,6 +9,7 @@ that mask, so the frame and everything outside it stay as generated. Writes asse
 """
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -127,7 +128,11 @@ def main():
         operation.append(f"scale {art.width}x{art.height} to {size[0]}x{size[1]} (Lanczos)")
         path = ROOT / target
         path.parent.mkdir(parents=True, exist_ok=True)
-        art.resize(size, Image.LANCZOS).save(path, optimize=True)
+        if screen:
+            art.resize(size, Image.LANCZOS).save(path, optimize=True)
+        else:
+            shutil.copyfile(SRC / source, path)
+            operation = ["copy the supplied 512 px icon"]
         info = describe(path)
         assert info["bytes"] < 2_000_000, f"{target} is {info['bytes']} bytes"
         exports.append({"file": target, "source": f"assets/marketing/source/{source}",

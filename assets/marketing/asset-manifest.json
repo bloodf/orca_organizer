@@ -5,13 +5,13 @@
       "file": "assets/orca-cloud/orca_organizer-tile.png",
       "source": "assets/marketing/source/orca_organizer-workshop-tile.png",
       "screenshot": null,
-      "operation": "scale 1254x1254 to 512x512 (Lanczos)",
+      "operation": "copy the supplied 512 px icon",
       "size": [
         512,
         512
       ],
-      "bytes": 185048,
-      "sha256": "be8aaa40fc9830e48796a12c42df988855c13a37e91fa98aac5e834a233cf7c4",
+      "bytes": 177217,
+      "sha256": "82f14c38539b14916b6f850926247028f9c5af96a18ca4c6475731b3420e7fd6",
       "date": "2026-12-02"
     },
     {
@@ -453,11 +453,11 @@
     {
       "file": "assets/marketing/source/orca_organizer-workshop-tile.png",
       "size": [
-        1254,
-        1254
+        512,
+        512
       ],
-      "bytes": 1173943,
-      "sha256": "b47e32477f63b16f252f90ffa1fc32bfa6f03a2e2f2e4a3214f8e3a71d707894"
+      "bytes": 177217,
+      "sha256": "82f14c38539b14916b6f850926247028f9c5af96a18ca4c6475731b3420e7fd6"
     },
     {
       "file": "assets/marketing/source/screens/screen-advanced-dark-en-wide.png",
